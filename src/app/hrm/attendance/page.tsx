@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryAction } from "@/components/quick-actions";
 import { useState } from "react";
 import { useRole } from "@/components/role-context";
 import { useHR } from "@/components/hr-store";
@@ -16,6 +17,7 @@ export default function AttendancePage() {
   const { role } = useRole();
   const hr = useHR();
   const [tab, setTab] = useState<Tab>("daily");
+  useQueryAction("tab", (v) => setTab(v as Tab));
   if (!hr) return <Loading />;
 
   if (role === "employee") {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryAction } from "@/components/quick-actions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -29,6 +30,7 @@ export default function LeadsPage() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [draft, setDraft] = useState({ clientName: "", phone: "", businessName: "", city: "Lahore", source: "Manual" as LeadSource, sourceNote: "", interest: SERVICES[0], agentId: "", note: "" });
   const [tried, setTried] = useState(false);
+  useQueryAction("new", () => { setTried(false); setAdding(true); });
 
   const endOfToday = crm ? `${crm.today}T23:59` : "";
   const base = useMemo(() => (crm ? crm.leads.filter((l) => !isStaff || l.agentId === me) : []), [crm, isStaff, me]);
@@ -84,10 +86,10 @@ export default function LeadsPage() {
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Follow-ups due today" value={String(due.length)} icon={CalendarClock} hint={overdue ? `${overdue} overdue` : "All on time"} tone={overdue ? "bad" : "good"} />
-        <Stat label="Open leads" value={String(count("new") + count("contacted") + count("follow_up"))} icon={Target} hint={`${count("new")} not contacted yet`} tone={count("new") ? "warn" : "default"} />
+        <Stat color="violet" label="Follow-ups due today" value={String(due.length)} icon={CalendarClock} hint={overdue ? `${overdue} overdue` : "All on time"} tone={overdue ? "bad" : "good"} />
+        <Stat color="sky" label="Open leads" value={String(count("new") + count("contacted") + count("follow_up"))} icon={Target} hint={`${count("new")} not contacted yet`} tone={count("new") ? "warn" : "default"} />
         <Stat label="Converted" value={String(count("converted"))} icon={TrendingUp} hint={`${conv}% conversion`} tone="good" />
-        <Stat label="Lost" value={String(count("lost"))} hint={`of ${base.length} leads`} />
+        <Stat color="slate" label="Lost" value={String(count("lost"))} hint={`of ${base.length} leads`} />
       </div>
 
       <div className="mb-3">

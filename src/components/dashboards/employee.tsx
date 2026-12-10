@@ -1,5 +1,6 @@
 "use client";
 
+import { QuickActions } from "../quick-actions";
 import { useState } from "react";
 import { Phone, MessageCircle, Megaphone, CheckCircle2, UserPlus } from "lucide-react";
 import {
@@ -55,6 +56,8 @@ export function EmployeeDashboard({ now }: { now: Date }) {
           <HeroStat label="Casual leave left" value={hr ? String(OFFICE_POLICY.leaveEntitlement.Casual - hr.leaveUsed(me, "Casual", now.getFullYear())) : "—"} hint={`of ${OFFICE_POLICY.leaveEntitlement.Casual} days`} />
         </div>
       </Hero>
+
+      <QuickActions />
 
       <div className="grid gap-4 xl:grid-cols-3">
         {/* Check in / out */}

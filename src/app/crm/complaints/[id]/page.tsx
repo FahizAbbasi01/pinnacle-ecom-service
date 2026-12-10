@@ -42,7 +42,7 @@ export default function TicketPage({ params }: { params: Promise<{ id: string }>
           <span className="text-xs font-semibold text-slate-400">{t.id}</span>
           <PriorityBadge p={t.priority} />
           <Badge>{t.type}</Badge>
-          <Badge color={crm.isOverdue(t) ? "red" : TICKET_STATUS[t.status].color}>{crm.isOverdue(t) ? "Past SLA" : TICKET_STATUS[t.status].label}</Badge>
+          <Badge color={crm.isOverdue(t) ? "red" : TICKET_STATUS[t.status].color}>{crm.isOverdue(t) ? "Late" : TICKET_STATUS[t.status].label}</Badge>
         </div>
         <h1 className="mt-1.5 text-lg font-bold text-navy-900">{t.subject}</h1>
         {t.description && <p className="mt-1 text-[13px] text-navy-800">{t.description}</p>}
@@ -56,7 +56,7 @@ export default function TicketPage({ params }: { params: Promise<{ id: string }>
             </div>
           </div>
           <div>
-            <div className="text-xs font-semibold text-navy-700/60">SLA · {slaText(t.priority, crm)}</div>
+            <div className="text-xs font-semibold text-navy-700/60">Deadline · {slaText(t.priority, crm)}</div>
             <div className="mb-1 text-xs text-slate-500">Opened {fmtDt(t.createdAt, crm.today)} · due {fmtDt(dt(due), crm.today)}</div>
             <SlaTimer t={t} crm={crm} />
           </div>

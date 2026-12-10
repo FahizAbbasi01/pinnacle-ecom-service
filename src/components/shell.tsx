@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bell, MoreHorizontal, X } from "lucide-react";
+import { Bell, MoreHorizontal, Plus, X } from "lucide-react";
+import { ActionTile, QUICK_ACTIONS } from "./quick-actions";
 import { MOBILE_TABS, ROLES, findNavItem, navForRole, type Role } from "@/lib/roles";
 import { initials } from "@/lib/format";
 import { useRole } from "./role-context";
 import { useHR } from "./hr-store";
 import { useCRM } from "./crm-store";
+import { MODULE_TONE, TONE } from "@/lib/module-meta";
 
 function isActive(pathname: string, slug: string) {
   const href = "/" + slug;
@@ -52,12 +54,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { role, setRole } = useRole();
   const pathname = usePathname();
   const [more, setMore] = useState(false);
+  const [quick, setQuick] = useState(false);
   const person = ROLES.find((r) => r.id === role)!;
   const groups = navForRole(role);
   const hr = useHR();
   const crm = useCRM();
 
-  useEffect(() => setMore(false), [pathname]);
+  useEffect(() => { setMore(false); setQuick(false); }, [pathname]);
 
   const nav = (
     <div className="flex-1 overflow-y-auto px-3 pb-6">
@@ -71,12 +74,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.slug}
                 href={"/" + item.slug}
-                className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition ${
+                className={`relative flex items-center gap-3 rounded-lg px-3 py-1.5 text-[13px] transition ${
                   active ? "bg-white/10 font-semibold text-white" : "text-white/65 hover:bg-white/5 hover:text-white"
                 }`}
               >
                 {active && <span className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-brand-400" />}
-                <Icon size={17} className={active ? "text-brand-300" : "text-white/45"} />
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg transition ${active ? TONE[MODULE_TONE[item.slug] ?? "teal"].solid : TONE[MODULE_TONE[item.slug] ?? "teal"].navChip}`}>
+                  <Icon size={15} />
+                </span>
                 {item.labels[role]}
               </Link>
             );
@@ -154,7 +159,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             const active = isActive(pathname, t.slug);
             return (
               <Link key={t.slug} href={"/" + t.slug} className="flex flex-col items-center gap-0.5 py-2">
-                <span className={`grid h-8 w-12 place-items-center rounded-full transition ${active ? "bg-brand-100 text-brand-700" : "text-navy-700/55"}`}>
+                <span className={`grid h-8 w-12 place-items-center rounded-full transition ${active ? TONE[MODULE_TONE[t.slug] ?? "teal"].chip : "text-navy-700/55"}`}>
                   <Icon size={20} />
                 </span>
                 <span className={`text-[10.5px] font-semibold ${active ? "text-brand-700" : "text-navy-700/60"}`}>{t.label}</span>
@@ -169,6 +174,32 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </nav>
+
+      {/* Phones: round + button for the most common jobs */}
+      {!pathname.endsWith("/new") && (
+        <button
+          onClick={() => setQuick(true)}
+          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-navy-700 text-white shadow-xl shadow-navy-900/30 active:scale-95 lg:hidden"
+          aria-label="Quick actions"
+        >
+          <Plus size={26} />
+        </button>
+      )}
+      {quick && (
+        <div className="fixed inset-0 z-50 flex items-end lg:hidden">
+          <div className="absolute inset-0 bg-navy-950/50" onClick={() => setQuick(false)} />
+          <div className="pb-safe relative w-full rounded-t-3xl bg-navy-50 p-4 shadow-2xl">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-navy-200" />
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-navy-900">What do you want to do?</h3>
+              <button onClick={() => setQuick(false)} className="grid h-8 w-8 place-items-center rounded-full text-navy-700 hover:bg-white" aria-label="Close"><X size={18} /></button>
+            </div>
+            <div className="grid grid-cols-1 gap-2">
+              {QUICK_ACTIONS[role].map((a) => <ActionTile key={a.label} a={a} row onClick={() => setQuick(false)} />)}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* "More" sheet with the full menu */}
       {more && (

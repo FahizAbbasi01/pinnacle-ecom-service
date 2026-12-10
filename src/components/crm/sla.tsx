@@ -24,7 +24,7 @@ export function SlaTimer({ t, crm, compact = false }: { t: Ticket; crm: CRM; com
     const onTime = t.resolvedAt ? parseDt(t.resolvedAt) <= due : true;
     return (
       <span className={`flex items-center gap-1 text-xs font-semibold ${onTime ? "text-emerald-600" : "text-amber-600"}`}>
-        <CheckCircle2 size={12} /> {onTime ? "Within SLA" : "Resolved late"}
+        <CheckCircle2 size={12} /> {onTime ? "Fixed on time" : "Fixed late"}
       </span>
     );
   }

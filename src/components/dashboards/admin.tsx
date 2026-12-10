@@ -1,5 +1,6 @@
 "use client";
 
+import { QuickActions } from "../quick-actions";
 import { Phone, MessageCircle, Clock } from "lucide-react";
 import {
   getAttendanceToday, getApprovals, getFollowUpsToday, getOpenTickets, getTasks, getVisitorsToday, employeeName,
@@ -37,11 +38,13 @@ export function AdminDashboard({ now }: { now: Date }) {
       >
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
           <HeroStat label="Follow-ups pending" value={String(pendingFU.length)} hint={`${followUps.length - pendingFU.length} done today`} />
-          <HeroStat label="Open complaints" value={String(tickets.length)} hint={`${breached} past SLA`} />
+          <HeroStat label="Open complaints" value={String(tickets.length)} hint={`${breached} late`} />
           <HeroStat label="Visitors today" value={String(visitors.length)} hint={`${inside} still inside`} />
           <HeroStat label="Your approvals" value={String(approvals.length)} hint={`${overdueTasks.length} overdue tasks`} />
         </div>
       </Hero>
+
+      <QuickActions />
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Card title="Daily attendance" action={{ label: "Attendance sheet", href: "/hrm/attendance" }}>
@@ -52,7 +55,7 @@ export function AdminDashboard({ now }: { now: Date }) {
           </div>
         </Card>
 
-        <Card title="Complaints & queries (SLA timers)" className="xl:col-span-2" action={{ label: "All tickets", href: "/crm/complaints" }}>
+        <Card title="Complaints – time left to fix" className="xl:col-span-2" action={{ label: "All tickets", href: "/crm/complaints" }}>
           <TicketList tickets={tickets} now={now} />
         </Card>
       </div>

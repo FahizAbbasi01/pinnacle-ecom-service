@@ -1,5 +1,6 @@
 "use client";
 
+import { QuickActions } from "../quick-actions";
 import { Target, AlertTriangle, FolderKanban, Wallet } from "lucide-react";
 import {
   getAttendanceToday, getApprovals, getFinance, getLeads, getOpenTickets, getProjects, employeeName,
@@ -51,11 +52,13 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
         </div>
       </Hero>
 
+      <QuickActions />
+
       {breached.length > 0 && (
         <div className="mb-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-800">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <div>
-            <span className="font-semibold">{breached.length} complaints have breached SLA:</span>{" "}
+            <span className="font-semibold">{breached.length} complaints are late (past their deadline):</span>{" "}
             {breached.map((t) => `${t.id} (${t.customerName}, ${employeeName(t.assigneeId)})`).join(" · ")}
           </div>
         </div>
@@ -107,7 +110,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
           </ul>
         </Card>
 
-        <Card title="Complaints by SLA" action={{ label: "All tickets", href: "/crm/complaints" }}>
+        <Card title="Complaints – nearest deadline first" action={{ label: "All tickets", href: "/crm/complaints" }}>
           <TicketList tickets={tickets} now={now} limit={5} />
         </Card>
       </div>
@@ -119,7 +122,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat label="Open complaints" value={String(tickets.length)} icon={AlertTriangle} hint={`${breached.length} past SLA`} tone={breached.length ? "bad" : "good"} />
+        <Stat label="Open complaints" value={String(tickets.length)} icon={AlertTriangle} hint={`${breached.length} late`} tone={breached.length ? "bad" : "good"} />
         <Stat label="Converted this month" value={String(converted)} icon={Target} />
         <Stat label="Projects delayed" value={String(projects.filter((p) => p.status === "delayed").length)} icon={FolderKanban} tone="bad" hint="Needs attention" />
         <Stat label="Approvals waiting" value={String(approvals.length)} icon={Wallet} hint="Forwarded by Admin" />

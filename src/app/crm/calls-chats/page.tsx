@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryAction } from "@/components/quick-actions";
 import { useMemo, useState } from "react";
 import { PhoneIncoming, PhoneOutgoing, MessageCircle, Mail, Globe, Plus, Download } from "lucide-react";
 import { useCRM } from "@/components/crm-store";
@@ -22,6 +23,7 @@ export default function CallsChatsPage() {
   const [agent, setAgent] = useState("");
   const [range, setRange] = useState<"today" | "7d" | "all">("7d");
   const [adding, setAdding] = useState(false);
+  useQueryAction("new", () => setAdding(true));
   const [f, setF] = useState({ clientName: "", phone: "", purpose: "", type: "Outgoing" as "Incoming" | "Outgoing", channel: "WhatsApp" as ChatChannel, description: "", at: "" });
 
   const since = useMemo(() => {

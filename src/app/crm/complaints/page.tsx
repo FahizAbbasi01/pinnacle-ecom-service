@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryAction } from "@/components/quick-actions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -28,6 +29,8 @@ export default function ComplaintsPage() {
   const [adding, setAdding] = useState(false);
   const [slaOpen, setSlaOpen] = useState(false);
   const [tried, setTried] = useState(false);
+  useQueryAction("new", () => { setTried(false); setAdding(true); });
+  useQueryAction("view", (v) => setView(v as View));
   const [d, setD] = useState({ clientId: "", customerName: "", whatsapp: "", phone: "", type: "Complain" as TicketType, priority: "high" as Priority, subject: "", description: "", assigneeId: "" });
 
   const base = useMemo(() => (crm ? crm.tickets.filter((t) => !isStaff || t.assigneeId === me) : []), [crm, isStaff, me]);
@@ -77,10 +80,10 @@ export default function ComplaintsPage() {
     <>
       <PageHeader
         title={isStaff ? "My Tickets" : "Complaints & Queries"}
-        subtitle="Every ticket has a deadline from its priority (SLA)"
+        subtitle="Customer complaints, questions and requests – each with a deadline"
         right={
           <div className="flex gap-2">
-            {isSA && <Button variant="secondary" onClick={() => setSlaOpen(true)}><Settings2 size={14} /> <span className="hidden sm:inline">SLA rules</span></Button>}
+            {isSA && <Button variant="secondary" onClick={() => setSlaOpen(true)}><Settings2 size={14} /> <span className="hidden sm:inline">Deadline rules</span></Button>}
             <Button onClick={() => { setTried(false); setAdding(true); }}><Plus size={15} /> New ticket</Button>
           </div>
         }
@@ -89,21 +92,21 @@ export default function ComplaintsPage() {
       {overdue.length > 0 && (
         <div className="mb-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-800">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-          <div><b>{overdue.length} past SLA:</b> {overdue.map((t) => `${t.id} (${nameOf(t.assigneeId)})`).join(" · ")}</div>
+          <div><b>{overdue.length} late (past deadline):</b> {overdue.map((t) => `${t.id} (${nameOf(t.assigneeId)})`).join(" · ")}</div>
         </div>
       )}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Open tickets" value={String(open.length)} icon={Inbox} hint={`${open.filter((t) => t.type === "Complain").length} complaints`} />
-        <Stat label="Past SLA" value={String(overdue.length)} icon={AlertTriangle} tone={overdue.length ? "bad" : "good"} hint={overdue.length ? "Needs action now" : "All within SLA"} />
-        <Stat label="Due within 2 hours" value={String(soon.length)} icon={Timer} tone={soon.length ? "warn" : "default"} hint="Very High tickets first" />
+        <Stat label="Open" color="sky" value={String(open.length)} icon={Inbox} hint={`${open.filter((t) => t.type === "Complain").length} complaints`} />
+        <Stat label="Late" value={String(overdue.length)} icon={AlertTriangle} tone={overdue.length ? "bad" : "good"} hint={overdue.length ? "Fix these first" : "Nothing late"} />
+        <Stat label="Due in next 2 hours" value={String(soon.length)} icon={Timer} tone={soon.length ? "warn" : "default"} hint="Very High tickets first" />
         <Stat label="Resolved today" value={String(resolvedToday)} icon={CheckCircle2} tone="good" />
       </div>
 
       <div className="mb-3">
         <Pills<View> value={view} onChange={setView} items={[
           { id: "active", label: "Open", count: open.length },
-          { id: "overdue", label: "Past SLA", count: overdue.length },
+          { id: "overdue", label: "Late", count: overdue.length },
           { id: "resolved", label: "Resolved & closed", count: base.length - open.length },
           { id: "all", label: "All", count: base.length },
         ]} />
@@ -163,7 +166,7 @@ export default function ComplaintsPage() {
       )}
 
       {slaOpen && (
-        <Modal title="SLA response rules" onClose={() => setSlaOpen(false)} footer={<Button onClick={() => setSlaOpen(false)}>Done</Button>}>
+        <Modal title="Deadline rules" onClose={() => setSlaOpen(false)} footer={<Button onClick={() => setSlaOpen(false)}>Done</Button>}>
           <p className="mb-3 text-xs text-slate-500">Deadline for each priority. Working days are Monday–Saturday; Sundays and holidays are skipped. Changes apply to open tickets straight away.</p>
           <div className="space-y-2">
             {PRIORITIES.map((p) => {

@@ -54,6 +54,16 @@ Business rules from the requirements are in `src/lib/policy.ts`:
 - **Phones:** bottom tab bar (Home, Attendance, Staff…) plus "More" for the full menu, card lists instead of
   wide tables, larger buttons, and no zoom when typing. Staff can "Add to Home Screen" to open it like an app.
 
+## Easy to use
+
+- **"What do you want to do?"** – big colourful buttons on every dashboard for each role's most common jobs
+  (Check in, Apply for leave, Add a lead, New complaint, Visitor IN…). They open the right form directly.
+  On phones the round **+** button shows the same list from any page.
+- **A colour for each module** in the menu, the phone tab bar and the page title (Leads purple, Complaints red,
+  Visitors amber, Attendance green, Staff blue…), so people find things by colour.
+- **A one-line tip** at the top of each page in plain words; tap × to hide it.
+- Plain language: "late" and "deadline" instead of technical terms.
+
 ## Phase 2 – HRM core
 
 **Employee Profiles** (`/hrm/employees`)

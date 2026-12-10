@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryAction } from "@/components/quick-actions";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, LogIn, LogOut, CheckCircle2, CalendarPlus, Wrench } from "lucide-react";
 import { useRole } from "../role-context";
@@ -120,6 +121,8 @@ export function MyAttendance({ hr, employeeId }: { hr: HR; employeeId: string })
   const [corrOpen, setCorrOpen] = useState(false);
   const [flash, setFlash] = useState("");
   const [lv, setLv] = useState({ type: "Casual" as LeaveType, from: hr.today, to: hr.today, start: "15:30", end: "17:30", reason: "" });
+  useQueryAction("leave", () => setLeaveOpen(true));
+  useQueryAction("fix", () => setCorrOpen(true));
   const [cr, setCr] = useState({ date: addDays(hr.today, -1), checkIn: "", checkOut: "", reason: "" });
   if (!now) return null;
   const year = now.getFullYear();

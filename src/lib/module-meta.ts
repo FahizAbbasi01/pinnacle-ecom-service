@@ -1,0 +1,79 @@
+/**
+ * Colour and one-line help text for each module, so every section is easy to recognise and explain.
+ * Tailwind needs full class names written out, which is why each colour lists its classes in full.
+ */
+import type { Role } from "./roles";
+
+export type Tone = "teal" | "sky" | "violet" | "rose" | "amber" | "emerald" | "indigo" | "orange" | "pink" | "blue" | "lime" | "slate";
+
+export const TONE: Record<Tone, { chip: string; solid: string; soft: string; text: string; ring: string; navChip: string }> = {
+  teal:    { chip: "bg-teal-100 text-teal-700",       solid: "bg-teal-500 text-white",    soft: "bg-teal-50",    text: "text-teal-700",    ring: "ring-teal-200",    navChip: "bg-teal-400/15 text-teal-300" },
+  sky:     { chip: "bg-sky-100 text-sky-700",         solid: "bg-sky-500 text-white",     soft: "bg-sky-50",     text: "text-sky-700",     ring: "ring-sky-200",     navChip: "bg-sky-400/15 text-sky-300" },
+  violet:  { chip: "bg-violet-100 text-violet-700",   solid: "bg-violet-500 text-white",  soft: "bg-violet-50",  text: "text-violet-700",  ring: "ring-violet-200",  navChip: "bg-violet-400/15 text-violet-300" },
+  rose:    { chip: "bg-rose-100 text-rose-700",       solid: "bg-rose-500 text-white",    soft: "bg-rose-50",    text: "text-rose-700",    ring: "ring-rose-200",    navChip: "bg-rose-400/15 text-rose-300" },
+  amber:   { chip: "bg-amber-100 text-amber-700",     solid: "bg-amber-500 text-white",   soft: "bg-amber-50",   text: "text-amber-700",   ring: "ring-amber-200",   navChip: "bg-amber-400/15 text-amber-300" },
+  emerald: { chip: "bg-emerald-100 text-emerald-700", solid: "bg-emerald-500 text-white", soft: "bg-emerald-50", text: "text-emerald-700", ring: "ring-emerald-200", navChip: "bg-emerald-400/15 text-emerald-300" },
+  indigo:  { chip: "bg-indigo-100 text-indigo-700",   solid: "bg-indigo-500 text-white",  soft: "bg-indigo-50",  text: "text-indigo-700",  ring: "ring-indigo-200",  navChip: "bg-indigo-400/15 text-indigo-300" },
+  orange:  { chip: "bg-orange-100 text-orange-700",   solid: "bg-orange-500 text-white",  soft: "bg-orange-50",  text: "text-orange-700",  ring: "ring-orange-200",  navChip: "bg-orange-400/15 text-orange-300" },
+  pink:    { chip: "bg-pink-100 text-pink-700",       solid: "bg-pink-500 text-white",    soft: "bg-pink-50",    text: "text-pink-700",    ring: "ring-pink-200",    navChip: "bg-pink-400/15 text-pink-300" },
+  blue:    { chip: "bg-blue-100 text-blue-700",       solid: "bg-blue-600 text-white",    soft: "bg-blue-50",    text: "text-blue-700",    ring: "ring-blue-200",    navChip: "bg-blue-400/15 text-blue-300" },
+  lime:    { chip: "bg-lime-100 text-lime-700",       solid: "bg-lime-600 text-white",    soft: "bg-lime-50",    text: "text-lime-700",    ring: "ring-lime-200",    navChip: "bg-lime-400/15 text-lime-300" },
+  slate:   { chip: "bg-slate-100 text-slate-700",     solid: "bg-slate-600 text-white",   soft: "bg-slate-50",   text: "text-slate-700",   ring: "ring-slate-200",   navChip: "bg-white/10 text-white/70" },
+};
+
+export const MODULE_TONE: Record<string, Tone> = {
+  dashboard: "teal",
+  "crm/clients": "sky",
+  "crm/leads": "violet",
+  "crm/complaints": "rose",
+  "crm/visitors": "amber",
+  "crm/calls-chats": "emerald",
+  "crm/invoices": "indigo",
+  "crm/services": "teal",
+  "crm/recoveries": "orange",
+  "crm/vouchers": "pink",
+  "hrm/employees": "blue",
+  "hrm/attendance": "emerald",
+  "hrm/payroll": "lime",
+  "hrm/tasks": "violet",
+  "hrm/projects": "indigo",
+  "hrm/inventory": "orange",
+  "hrm/expenses": "rose",
+  "hrm/dues": "amber",
+  "hrm/approvals": "teal",
+  "hrm/benefits": "pink",
+  "hrm/letters": "sky",
+  "settings/roles": "slate",
+  "settings/policy": "slate",
+};
+
+/** One simple sentence per page: what it is for. A role-specific line wins over the general one. */
+export const MODULE_HELP: Record<string, { all?: string } & Partial<Record<Role, string>>> = {
+  "crm/clients": {
+    all: "Your customers. Tap a client to see everything about them – leads, complaints, calls and chats.",
+    employee: "Customers you work with. Tap one to see their details and history.",
+  },
+  "crm/leads": {
+    all: "People who may become customers. Open a lead, call or chat with them, then write what they said.",
+    employee: "Your leads. Start with “Due today”: call each one, then write what they said and set the next date.",
+  },
+  "crm/complaints": {
+    all: "Customer complaints, questions and requests. Each one has a deadline – red means it is late.",
+    employee: "Complaints given to you. Fix the red ones first, write what you did, then mark them Resolved.",
+  },
+  "crm/visitors": {
+    all: "Everyone who comes to the office. Tap “Visitor IN” when they arrive and “OUT” when they leave.",
+    employee: "People who came to meet you today.",
+  },
+  "crm/calls-chats": {
+    all: "A record of every customer call and chat. Tap “Log call” after each call. Your name is added for you.",
+  },
+  "hrm/employees": {
+    all: "All staff. Tap a name to see or edit their details and documents.",
+    employee: "Your details. To change your phone or address, tap “Request a change”.",
+  },
+  "hrm/attendance": {
+    all: "Who came, who was late and who is on leave. Leave and correction requests wait for you here.",
+    employee: "Check in when you arrive and check out when you leave. Apply for leave here too.",
+  },
+};

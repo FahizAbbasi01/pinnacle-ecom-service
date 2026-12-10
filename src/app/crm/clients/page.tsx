@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryAction } from "@/components/quick-actions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
@@ -25,6 +26,7 @@ export default function ClientsPage() {
   const [adding, setAdding] = useState(false);
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  useQueryAction("new", () => setAdding(true));
 
   const rows = useMemo(() => {
     if (!crm) return [];

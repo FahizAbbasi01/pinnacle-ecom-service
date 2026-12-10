@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryAction } from "@/components/quick-actions";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, LogOut, Plus, UserCheck, Users } from "lucide-react";
 import { useCRM } from "@/components/crm-store";
@@ -17,6 +18,7 @@ export default function VisitorsPage() {
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [tried, setTried] = useState(false);
+  useQueryAction("new", () => { setTried(false); setAdding(true); });
   const [v, setV] = useState({ name: "", phone: "", cnic: "", purpose: "", meetToId: "" });
 
   const reception = !!hr?.employee(me) && hr.employee(me)!.department === "Reception";
@@ -65,7 +67,7 @@ export default function VisitorsPage() {
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={day === crm.today ? "Visitors today" : "Visitors this day"} value={String(rows.length)} icon={Users} />
+        <Stat label={day === crm.today ? "Visitors today" : "Visitors this day"} value={String(rows.length)} icon={Users} color="amber" />
         <Stat label="Inside now" value={String(inside.length)} icon={UserCheck} tone={inside.length ? "warn" : "good"} hint={inside.length ? "Remember to log OUT" : "Everyone has left"} />
       </div>
 

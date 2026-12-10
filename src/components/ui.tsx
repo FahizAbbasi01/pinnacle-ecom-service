@@ -1,16 +1,68 @@
+"use client";
+
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ArrowRight, Inbox, Lightbulb, X } from "lucide-react";
+import { MODULE_HELP, MODULE_TONE, TONE, type Tone } from "@/lib/module-meta";
+import { findNavItem } from "@/lib/roles";
+import { useRole } from "./role-context";
+
+/** The module (sidebar item) the current page belongs to, e.g. "crm/leads" for /crm/leads/L1001. */
+function useModuleSlug() {
+  const path = usePathname().replace(/^\//, "");
+  return Object.keys(MODULE_TONE).filter((k) => path === k || path.startsWith(k + "/")).sort((a, b) => b.length - a.length)[0];
+}
+
+/** One-line tip that explains the page in plain words. Closing it hides it on this device. */
+function HelpTip({ slug }: { slug: string }) {
+  const { role } = useRole();
+  const help = MODULE_HELP[slug];
+  const text = help?.[role] ?? help?.all;
+  const key = `pinnacle.tip.${slug}.${role}`;
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    try { setHidden(localStorage.getItem(key) === "1"); } catch { setHidden(false); }
+  }, [key]);
+  if (!text || hidden) return null;
+  const tone = TONE[MODULE_TONE[slug] ?? "teal"];
+  return (
+    <div className={`mb-5 flex items-start gap-3 rounded-2xl px-4 py-3 ring-1 ${tone.soft} ${tone.ring}`}>
+      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${tone.solid}`}><Lightbulb size={14} /></span>
+      <p className={`flex-1 pt-1 text-[13px] font-medium ${tone.text}`}>{text}</p>
+      <button
+        onClick={() => { setHidden(true); try { localStorage.setItem(key, "1"); } catch {} }}
+        className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${tone.text} hover:bg-white/60`}
+        aria-label="Hide tip"
+      ><X size={14} /></button>
+    </div>
+  );
+}
 
 export function PageHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
+  const slug = useModuleSlug();
+  const item = slug ? findNavItem(slug) : undefined;
+  const Icon = item?.icon;
+  const tone = TONE[(slug && MODULE_TONE[slug]) || "teal"];
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
-      <div>
-        <h1 className="text-xl font-bold text-navy-900 sm:text-2xl">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-navy-700/60">{subtitle}</p>}
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5">
+        <div className="flex min-w-0 items-center gap-3">
+          {Icon && (
+            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl shadow-sm ${tone.solid}`}>
+              <Icon size={22} />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold text-navy-900 sm:text-2xl">{title}</h1>
+            {subtitle && <p className="mt-0.5 text-sm text-navy-700/60">{subtitle}</p>}
+          </div>
+        </div>
+        {right}
       </div>
-      {right}
-    </div>
+      {slug && <HelpTip slug={slug} />}
+    </>
   );
 }
 
@@ -76,22 +128,25 @@ export function Card({
 }
 
 export function Stat({
-  label, value, hint, icon: Icon, tone = "default",
+  label, value, hint, icon: Icon, tone = "default", color,
 }: {
   label: string;
   value: string;
   hint?: React.ReactNode;
   icon?: LucideIcon;
   tone?: "default" | "good" | "warn" | "bad";
+  /** Icon colour; by default it follows the tone. */
+  color?: Tone;
 }) {
+  const chip = TONE[color ?? ({ default: "teal", good: "emerald", warn: "amber", bad: "rose" } as const)[tone]].chip;
   const hintTone = { default: "text-navy-700/60", good: "text-emerald-600", warn: "text-amber-600", bad: "text-rose-600" }[tone];
   return (
     <div className="min-w-0 rounded-2xl border border-navy-100/70 bg-white p-4 shadow-[0_1px_2px_rgba(10,36,71,0.04)]">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-semibold text-navy-700/65">{label}</span>
         {Icon && (
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600">
-            <Icon size={16} />
+          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${chip}`}>
+            <Icon size={17} />
           </span>
         )}
       </div>
@@ -120,7 +175,12 @@ export function Badge({ children, color = "gray" }: { children: React.ReactNode;
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="py-6 text-center text-sm text-navy-700/40">{children}</div>;
+  return (
+    <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-navy-700/50">
+      <span className="grid h-11 w-11 place-items-center rounded-full bg-navy-50 text-navy-700/40"><Inbox size={20} /></span>
+      {children}
+    </div>
+  );
 }
 
 /** Horizontal bars, one per row, value labelled at the end. */
