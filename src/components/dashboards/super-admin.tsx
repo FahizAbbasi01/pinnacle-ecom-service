@@ -9,14 +9,17 @@ import { nextPayrollDate } from "@/lib/policy";
 import { dateShort, pkrShort } from "@/lib/format";
 import { Badge, BarList, Card, PageHeader, Progress, Stat } from "../ui";
 import { ApprovalList, AttendanceSnapshot, RevenueTrend, TicketList, withSla } from "../widgets";
+import { useHR } from "../hr-store";
+import { approvalsFeed, decideFromFeed, todayAttendance } from "../hr/dashboard-feed";
 
 export function SuperAdminDashboard({ now }: { now: Date }) {
+  const hr = useHR();
   const finance = getFinance(now);
   const leads = getLeads(now);
   const tickets = getOpenTickets(now);
-  const attendance = getAttendanceToday(now);
+  const attendance = hr ? todayAttendance(hr) : getAttendanceToday(now);
   const projects = getProjects(now);
-  const approvals = getApprovals(now).filter((a) => a.stage === "pending_l2");
+  const approvals = (hr ? approvalsFeed(hr, now) : getApprovals(now)).filter((a) => a.stage === "pending_l2");
 
   const sources: LeadSource[] = ["Social Media", "Website", "Manual", "Other"];
   const converted = leads.filter((l) => l.status === "converted").length;
@@ -109,7 +112,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
 
       <div className="mt-4">
         <Card title={`Pending final approvals (${approvals.length})`} action={{ label: "Approvals hub", href: "/hrm/approvals" }}>
-          <ApprovalList items={approvals} actionLabel="Approve" />
+          <ApprovalList items={approvals} actionLabel="Approve" onDecide={(id, d) => !!hr && decideFromFeed(hr, id, d, "Imran Qureshi")} />
         </Card>
       </div>
 

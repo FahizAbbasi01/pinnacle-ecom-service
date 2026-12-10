@@ -8,13 +8,16 @@ import { OFFICE_POLICY } from "@/lib/policy";
 import { countdown, dateShort, time } from "@/lib/format";
 import { Badge, Card, Empty, PageHeader, Stat } from "../ui";
 import { ApprovalList, AttendanceSnapshot, NotInOfficeList, TicketList, withSla } from "../widgets";
+import { useHR } from "../hr-store";
+import { approvalsFeed, decideFromFeed, todayAttendance } from "../hr/dashboard-feed";
 
 export function AdminDashboard({ now }: { now: Date }) {
-  const attendance = getAttendanceToday(now);
+  const hr = useHR();
+  const attendance = hr ? todayAttendance(hr) : getAttendanceToday(now);
   const followUps = getFollowUpsToday(now);
   const tickets = getOpenTickets(now);
   const visitors = getVisitorsToday(now);
-  const approvals = getApprovals(now).filter((a) => a.stage === "pending_l1");
+  const approvals = (hr ? approvalsFeed(hr, now) : getApprovals(now)).filter((a) => a.stage === "pending_l1");
   const overdueTasks = getTasks(now).filter((t) => t.status !== "completed" && t.dueAt < now);
 
   const pendingFU = followUps.filter((f) => !f.done);
@@ -93,7 +96,7 @@ export function AdminDashboard({ now }: { now: Date }) {
         </Card>
 
         <Card title="Approvals & alerts" action={{ label: "Approvals", href: "/hrm/approvals" }}>
-          <ApprovalList items={approvals} actionLabel="Approve" />
+          <ApprovalList items={approvals} actionLabel="Approve" allowForward onDecide={(id, d) => !!hr && decideFromFeed(hr, id, d, "Sana Malik")} />
           <div className="mt-3 border-t border-slate-100 pt-3">
             <div className="mb-1 text-xs font-medium text-slate-500">Overdue tasks</div>
             {overdueTasks.length === 0 ? (

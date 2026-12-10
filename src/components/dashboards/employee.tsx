@@ -1,34 +1,31 @@
 "use client";
 
 import { useState } from "react";
-import { LogIn, LogOut, Phone, MessageCircle, Megaphone, CheckCircle2, UserPlus } from "lucide-react";
+import { Phone, MessageCircle, Megaphone, CheckCircle2, UserPlus } from "lucide-react";
 import {
-  CURRENT_EMPLOYEE_ID, getAttendanceToday, getApprovals, getFollowUpsToday, getNotices,
+  CURRENT_EMPLOYEE_ID, getApprovals, getFollowUpsToday, getNotices,
   getOpenTickets, getTasks, getVisitorsToday, getProjects,
 } from "@/lib/data";
 import type { Task } from "@/lib/types";
-import { isLate, OFFICE_POLICY } from "@/lib/policy";
 import { countdown, dateShort, time } from "@/lib/format";
 import { Badge, Card, Empty, PageHeader, Progress } from "../ui";
 import { TicketList } from "../widgets";
+import { useHR } from "../hr-store";
+import { CheckInCard } from "../hr/attendance-self";
+import { approvalsFeed } from "../hr/dashboard-feed";
 
 export function EmployeeDashboard({ now }: { now: Date }) {
   const me = CURRENT_EMPLOYEE_ID;
-  const todayRecord = getAttendanceToday(now).find((r) => r.employeeId === me);
-  const [checkIn, setCheckIn] = useState<Date | undefined>(todayRecord?.checkIn);
-  const [checkOut, setCheckOut] = useState<Date | undefined>(todayRecord?.checkOut);
+  const hr = useHR();
   const [tasks, setTasks] = useState<Task[]>(getTasks(now).filter((t) => t.assigneeId === me));
 
   const followUps = getFollowUpsToday(now).filter((f) => f.agentId === me);
   const tickets = getOpenTickets(now).filter((t) => t.assigneeId === me);
   const visitors = getVisitorsToday(now).filter((v) => v.meetToId === me);
   const projects = getProjects(now).filter((p) => p.officerId === me);
-  const requests = getApprovals(now).filter((a) => a.requesterId === me);
+  const requests = (hr ? approvalsFeed(hr, now) : getApprovals(now)).filter((a) => a.requesterId === me).slice(0, 5);
   const notices = getNotices(now);
 
-  const shiftEnd = new Date(now);
-  shiftEnd.setHours(OFFICE_POLICY.shiftEnd.h, OFFICE_POLICY.shiftEnd.m, 0, 0);
-  const worked = checkIn ? ((checkOut ?? now).getTime() - checkIn.getTime()) / 3600_000 : 0;
 
   const cycle = (id: string) =>
     setTasks((ts) =>
@@ -48,40 +45,7 @@ export function EmployeeDashboard({ now }: { now: Date }) {
 
       <div className="grid gap-4 xl:grid-cols-3">
         {/* Check in / out */}
-        <Card title="My attendance today">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-xs text-slate-500">Checked in</div>
-              <div className="tabular text-2xl font-semibold text-slate-900">{checkIn ? time(checkIn) : "—"}</div>
-              {checkIn && (
-                <div className="mt-1">{isLate(checkIn) ? <Badge color="amber">Late</Badge> : <Badge color="green">On time</Badge>}</div>
-              )}
-            </div>
-            <div className="text-right">
-              <div className="text-xs text-slate-500">Checked out</div>
-              <div className="tabular text-2xl font-semibold text-slate-900">{checkOut ? time(checkOut) : "—"}</div>
-              <div className="mt-1 text-xs text-slate-500">Shift ends {time(shiftEnd)}</div>
-            </div>
-          </div>
-          <div className="mt-4 text-xs text-slate-500">
-            Worked today: <span className="tabular font-medium text-slate-800">{Math.floor(worked)}h {Math.round((worked % 1) * 60)}m</span>
-          </div>
-          <div className="mt-4">
-            {!checkIn ? (
-              <button onClick={() => setCheckIn(new Date())} className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 py-2.5 text-sm font-medium text-white hover:bg-brand-700">
-                <LogIn size={16} /> Check in
-              </button>
-            ) : !checkOut ? (
-              <button onClick={() => setCheckOut(new Date())} className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                <LogOut size={16} /> Check out
-              </button>
-            ) : (
-              <div className="flex items-center justify-center gap-2 rounded-lg bg-emerald-50 py-2.5 text-sm font-medium text-emerald-700">
-                <CheckCircle2 size={16} /> Day complete
-              </div>
-            )}
-          </div>
-        </Card>
+        {hr ? <CheckInCard hr={hr} employeeId={me} now={now} /> : <Card title="My attendance today"><div className="h-40" /></Card>}
 
         {/* Tasks */}
         <Card title="My tasks & targets" className="xl:col-span-2" action={{ label: "All tasks", href: "/hrm/tasks" }}>

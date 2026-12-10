@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { RoleProvider } from "@/components/role-context";
 import { Shell } from "@/components/shell";
+import { HRProvider } from "@/components/hr-store";
 
 export const metadata: Metadata = {
   title: "Pinnacle Office",
@@ -13,7 +14,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="antialiased">
         <RoleProvider>
-          <Shell>{children}</Shell>
+          <HRProvider>
+            <Shell>{children}</Shell>
+          </HRProvider>
         </RoleProvider>
       </body>
     </html>

@@ -9,6 +9,11 @@ export const OFFICE_POLICY = {
   /** 0 = Sunday. Working days are Monday to Saturday. */
   weeklyOff: [0],
   payrollDay: 10,
+  /**
+   * Yearly leave entitlement. The requirements don't fix these numbers, so these are
+   * placeholders until the Super Admin sets them in Office Policy.
+   */
+  leaveEntitlement: { Casual: 10, Sick: 8, Annual: 14 } as Record<"Casual" | "Sick" | "Annual", number>,
 };
 
 export type Priority = "very_high" | "high" | "medium" | "low";

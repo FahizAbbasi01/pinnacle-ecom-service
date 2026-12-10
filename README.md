@@ -2,9 +2,13 @@
 
 Web-based office software for **Pinnacle Ecom Services SMC Pvt. Ltd**.
 
-This first version contains the **three dashboards** (Super Admin, Admin, Employee), the full sidebar for each
-role, and placeholder pages for every module in the requirements document. It runs on **sample data**; the
-database and login are connected in the next step.
+Built so far:
+- **Phase 1 (UI):** three dashboards (Super Admin, Admin, Employee) and a role-based sidebar
+- **Phase 2 – HRM core:** employee profiles with documents, and attendance with leaves, corrections and holidays
+
+Other modules show a placeholder page that describes what each role will do there. Everything runs on
+**sample data** saved in your browser; the database and login are connected in a later step.
+Use **Sample data · Reset** at the bottom of the sidebar to start fresh.
 
 ## Run it
 
@@ -41,6 +45,31 @@ Business rules from the requirements are in `src/lib/policy.ts`:
 - Payroll on the 10th of every month
 - SLA: Very High 2 hours, High 2 working days, Medium 4 working days, Low 7 working days (Sundays skipped)
 
+## Phase 2 – HRM core
+
+**Employee Profiles** (`/hrm/employees`)
+- Searchable list with department, type and status filters; Super Admin can export CSV
+- Add / edit form with every field from the requirements: picture, CNIC, contacts, addresses, employment,
+  bank details and salary. CNIC and phone numbers format themselves; IBAN, CNIC, phone and email are validated
+- Documents: upload CNIC, Father CNIC, CV, Last Education and Other (PDF/JPG/PNG/Word, max 5 MB);
+  missing documents are flagged; Super Admin verifies them
+- Rules: Admin can add and edit but can't delete, change filing status, or change a locked salary.
+  Super Admin can lock salaries and delete. Employees see only their own profile and send change requests,
+  which Admin approves
+
+**Attendance** (`/hrm/attendance`)
+- Daily sheet for any date: check in/out, hours, status (present, late after the 15-minute grace, absent,
+  on leave, holiday, Sunday off). Super Admin can edit any record; the edit is noted
+- Monthly summary: a colour strip for every day plus present / late / absent / leave counts and hours
+- Leave requests: Casual, Sick, Annual and Short Leave. Admin approves, rejects or forwards to Super Admin.
+  Working days exclude Sundays and holidays; yearly balances are checked (10 casual, 8 sick, 14 annual –
+  placeholders until set in Office Policy)
+- Attendance corrections: employees request a fix for a missed punch; approval updates the record
+- Holidays: Super Admin publishes the calendar (fixed national holidays are pre-loaded; add Eid each year)
+- Employee view: check in / check out, month calendar, leave balance, apply for leave, fix a punch
+
+The dashboards now read today's attendance and the leave/correction approvals from the same data.
+
 ## Project structure
 
 ```
@@ -57,7 +86,14 @@ src/
     roles.ts               roles, menu, and what each role can do per module
     policy.ts              office timings, payroll date, SLA rules
     types.ts               record shapes (future database tables)
-    data.ts                SAMPLE DATA – replace with database queries
+    data.ts                SAMPLE DATA for dashboards – replace with database queries
+    hr-types.ts            HRM record shapes (employees, punches, leaves, corrections, holidays)
+    hr-seed.ts             SAMPLE HR DATA
+    dates.ts               date/time helpers
+  components/hr-store.tsx  HR data + actions (add employee, check in, approve leave…), saved in the browser
+  components/hr/           employee form, profile, documents, attendance screens
+  app/hrm/employees/       list, new, [id]
+  app/hrm/attendance/      attendance page
 ```
 
 ## Next steps
@@ -66,4 +102,4 @@ src/
    with database queries. See `docs/DATA-LAYER.md`.
 2. **Login** – replace `role-context.tsx` so the role comes from the signed-in user, and remove the
    "Preview as" switch.
-3. **Modules** – build HRM core (Phase 2) and CRM core (Phase 3) pages in place of the placeholders.
+3. **Modules** – build CRM core (Phase 3) in place of the placeholders.

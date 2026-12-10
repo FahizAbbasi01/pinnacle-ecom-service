@@ -7,6 +7,7 @@ import { Bell, Building2, Menu, X } from "lucide-react";
 import { ROLES, navForRole, type Role } from "@/lib/roles";
 import { initials } from "@/lib/format";
 import { useRole } from "./role-context";
+import { useHR } from "./hr-store";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { role, setRole } = useRole();
@@ -14,6 +15,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const person = ROLES.find((r) => r.id === role)!;
   const groups = navForRole(role);
+  const hr = useHR();
 
   const sidebar = (
     <nav className="flex h-full flex-col">
@@ -34,7 +36,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
             {g.items.map((item) => {
               const href = "/" + item.slug;
-              const active = pathname === href || (item.slug === "dashboard" && pathname === "/");
+              const active = pathname === href || pathname.startsWith(href + "/") || (item.slug === "dashboard" && pathname === "/");
               const Icon = item.icon;
               return (
                 <Link
@@ -54,6 +56,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
             })}
           </div>
         ))}
+      </div>
+      <div className="border-t border-slate-100 px-5 py-3">
+        <button
+          onClick={() => { if (confirm("Reset all sample data? Your changes in this browser will be lost.")) hr?.resetSample(); }}
+          className="text-[11px] text-slate-400 hover:text-slate-600"
+        >
+          Sample data · Reset
+        </button>
       </div>
     </nav>
   );

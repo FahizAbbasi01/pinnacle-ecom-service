@@ -1,10 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import { useHR } from "./hr-store";
 import type { AttendanceRecord, ApprovalRequest, Ticket, FinanceSummary } from "@/lib/types";
 import { SLA, slaDue } from "@/lib/policy";
 import { countdown, pkr, pkrShort, time } from "@/lib/format";
 import { employeeName } from "@/lib/data";
+
+function useNameOf() {
+  const hr = useHR();
+  return (id: string) => hr?.nameOf(id) ?? employeeName(id);
+}
 import { Badge, Empty } from "./ui";
 
 /* ---------------- Attendance ---------------- */
@@ -108,11 +115,24 @@ export function TicketList({ tickets, now, showAssignee = true, limit }: {
 
 /* ---------------- Approvals ---------------- */
 
-export function ApprovalList({ items, actionLabel }: { items: ApprovalRequest[]; actionLabel: string }) {
-  if (!items.length) return <Empty>Nothing waiting for you</Empty>;
+export function ApprovalList({ items, actionLabel, onDecide, allowForward = false }: {
+  items: ApprovalRequest[];
+  actionLabel: string;
+  /** Return true if the decision was saved; sample-only items are just hidden for this visit. */
+  onDecide?: (id: string, d: "approve" | "reject" | "forward") => boolean;
+  allowForward?: boolean;
+}) {
+  const nameOf = useNameOf();
+  const [hidden, setHidden] = useState<string[]>([]);
+  const visible = items.filter((a) => !hidden.includes(a.id));
+  const act = (id: string, d: "approve" | "reject" | "forward") => {
+    const saved = onDecide?.(id, d);
+    if (!saved) setHidden((h) => [...h, id]);
+  };
+  if (!visible.length) return <Empty>Nothing waiting for you</Empty>;
   return (
     <ul className="divide-y divide-slate-100">
-      {items.map((a) => (
+      {visible.map((a) => (
         <li key={a.id} className="flex items-center gap-3 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
@@ -120,13 +140,18 @@ export function ApprovalList({ items, actionLabel }: { items: ApprovalRequest[];
               {a.amount && <span className="tabular text-xs font-medium text-slate-700">{pkr(a.amount)}</span>}
             </div>
             <div className="mt-1 truncate text-[13px] text-slate-800">{a.detail}</div>
-            <div className="text-xs text-slate-500">{employeeName(a.requesterId)}</div>
+            <div className="text-xs text-slate-500">{nameOf(a.requesterId)}</div>
           </div>
           <div className="flex shrink-0 gap-1.5">
-            <button className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">
+            <button onClick={() => act(a.id, "reject")} className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">
               Reject
             </button>
-            <button className="rounded-md bg-brand-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-700">
+            {allowForward && (
+              <button onClick={() => act(a.id, "forward")} className="hidden rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:block">
+                Forward
+              </button>
+            )}
+            <button onClick={() => act(a.id, "approve")} className="rounded-md bg-brand-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-700">
               {actionLabel}
             </button>
           </div>
