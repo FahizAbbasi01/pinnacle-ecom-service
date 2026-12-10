@@ -8,11 +8,33 @@ import {
 
 export type Role = "superadmin" | "admin" | "employee";
 
-export const ROLES: { id: Role; label: string; person: string }[] = [
-  { id: "superadmin", label: "Super Admin", person: "Imran Qureshi" },
-  { id: "admin", label: "Admin", person: "Sana Malik" },
-  { id: "employee", label: "Employee", person: "Bilal Ahmed" },
+export const ROLES: { id: Role; label: string; short: string; person: string }[] = [
+  { id: "superadmin", label: "Super Admin", short: "Super", person: "Imran Qureshi" },
+  { id: "admin", label: "Admin", short: "Admin", person: "Sana Malik" },
+  { id: "employee", label: "Employee", short: "Staff", person: "Bilal Ahmed" },
 ];
+
+/** Bottom tab bar on phones: the four most-used pages per role, plus "More". */
+export const MOBILE_TABS: Record<Role, { slug: string; label: string }[]> = {
+  superadmin: [
+    { slug: "dashboard", label: "Home" },
+    { slug: "hrm/approvals", label: "Approvals" },
+    { slug: "hrm/attendance", label: "Attendance" },
+    { slug: "hrm/employees", label: "Staff" },
+  ],
+  admin: [
+    { slug: "dashboard", label: "Home" },
+    { slug: "hrm/attendance", label: "Attendance" },
+    { slug: "crm/leads", label: "Leads" },
+    { slug: "hrm/employees", label: "Staff" },
+  ],
+  employee: [
+    { slug: "dashboard", label: "Home" },
+    { slug: "hrm/attendance", label: "Attendance" },
+    { slug: "hrm/tasks", label: "Tasks" },
+    { slug: "hrm/employees", label: "Profile" },
+  ],
+};
 
 export type NavItem = {
   slug: string;

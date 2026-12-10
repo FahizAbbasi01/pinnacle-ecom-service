@@ -17,7 +17,7 @@ export default function ModulePage({ params }: { params: Promise<{ slug: string[
     return (
       <Card>
         <div className="py-10 text-center">
-          <div className="text-sm font-medium text-slate-800">Page not found</div>
+          <div className="text-sm font-medium text-navy-800">Page not found</div>
           <Link href="/dashboard" className="mt-2 inline-block text-sm text-brand-600">Back to dashboard</Link>
         </div>
       </Card>
@@ -32,7 +32,7 @@ export default function ModulePage({ params }: { params: Promise<{ slug: string[
       <Card>
         <div className="flex flex-col items-center py-12 text-center">
           <Lock className="text-slate-300" size={28} />
-          <div className="mt-3 text-sm font-medium text-slate-800">The {roleName} panel doesn&apos;t include this module</div>
+          <div className="mt-3 text-sm font-medium text-navy-800">The {roleName} panel doesn&apos;t include this module</div>
           <Link href="/dashboard" className="mt-2 text-sm text-brand-600">Back to dashboard</Link>
         </div>
       </Card>

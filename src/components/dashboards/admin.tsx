@@ -5,8 +5,8 @@ import {
   getAttendanceToday, getApprovals, getFollowUpsToday, getOpenTickets, getTasks, getVisitorsToday, employeeName,
 } from "@/lib/data";
 import { OFFICE_POLICY } from "@/lib/policy";
-import { countdown, dateShort, time } from "@/lib/format";
-import { Badge, Card, Empty, PageHeader, Stat } from "../ui";
+import { countdown, dateShort, greeting, time } from "@/lib/format";
+import { Badge, Card, Empty, Hero, HeroStat } from "../ui";
 import { ApprovalList, AttendanceSnapshot, NotInOfficeList, TicketList, withSla } from "../widgets";
 import { useHR } from "../hr-store";
 import { approvalsFeed, decideFromFeed, todayAttendance } from "../hr/dashboard-feed";
@@ -27,23 +27,23 @@ export function AdminDashboard({ now }: { now: Date }) {
 
   return (
     <>
-      <PageHeader
-        title="Admin Dashboard"
+      <Hero
+        title={`${greeting(now)}, Sana`}
         subtitle={`Daily operations · ${now.toLocaleDateString("en-PK", { weekday: "long", day: "numeric", month: "long" })}`}
-        right={<Badge><Clock size={11} className="mr-1" /> Shift {shift}</Badge>}
-      />
+        right={<span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/15"><Clock size={12} /> Shift {shift}</span>}
+      >
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
+          <HeroStat label="Follow-ups pending" value={String(pendingFU.length)} hint={`${followUps.length - pendingFU.length} done today`} />
+          <HeroStat label="Open complaints" value={String(tickets.length)} hint={`${breached} past SLA`} />
+          <HeroStat label="Visitors today" value={String(visitors.length)} hint={`${inside} still inside`} />
+          <HeroStat label="Your approvals" value={String(approvals.length)} hint={`${overdueTasks.length} overdue tasks`} />
+        </div>
+      </Hero>
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat label="Follow-ups pending today" value={String(pendingFU.length)} hint={`${followUps.length - pendingFU.length} done`} />
-        <Stat label="Open complaints & queries" value={String(tickets.length)} hint={`${breached} past SLA`} tone={breached ? "bad" : "good"} />
-        <Stat label="Visitors today" value={String(visitors.length)} hint={`${inside} still inside`} />
-        <Stat label="Waiting for your approval" value={String(approvals.length)} hint={`${overdueTasks.length} overdue tasks`} tone={overdueTasks.length ? "warn" : "default"} />
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="grid gap-4 xl:grid-cols-3">
         <Card title="Daily attendance" action={{ label: "Attendance sheet", href: "/hrm/attendance" }}>
           <AttendanceSnapshot records={attendance} />
-          <div className="mt-5 border-t border-slate-100 pt-3">
+          <div className="mt-5 border-t border-navy-50 pt-3">
             <div className="mb-1 text-xs font-medium text-slate-500">Late, absent & on leave</div>
             <NotInOfficeList records={attendance} />
           </div>
@@ -56,7 +56,7 @@ export function AdminDashboard({ now }: { now: Date }) {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
         <Card title="Today's lead follow-ups" action={{ label: "Leads", href: "/crm/leads" }}>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-navy-50">
             {followUps.map((f) => {
               const cd = countdown(f.dueAt, now);
               return (
@@ -65,7 +65,7 @@ export function AdminDashboard({ now }: { now: Date }) {
                     {f.channel === "Call" ? <Phone size={13} /> : <MessageCircle size={13} />}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className={`truncate text-[13px] font-medium ${f.done ? "text-slate-400 line-through" : "text-slate-800"}`}>{f.clientName}</div>
+                    <div className={`truncate text-[13px] font-medium ${f.done ? "text-slate-400 line-through" : "text-navy-800"}`}>{f.clientName}</div>
                     <div className="text-xs text-slate-500">
                       {f.attempt === 1 ? "1st contact" : f.attempt === 2 ? "2nd contact" : `Follow-up #${f.attempt}`} · {employeeName(f.agentId)}
                     </div>
@@ -80,11 +80,11 @@ export function AdminDashboard({ now }: { now: Date }) {
         </Card>
 
         <Card title="Today's visitors" action={{ label: "Visitor register", href: "/crm/visitors" }}>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-navy-50">
             {visitors.map((v) => (
               <li key={v.id} className="py-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[13px] font-medium text-slate-800">{v.name}</span>
+                  <span className="truncate text-[13px] font-medium text-navy-800">{v.name}</span>
                   {v.timeOut ? <Badge>Left {time(v.timeOut)}</Badge> : <Badge color="green">Inside</Badge>}
                 </div>
                 <div className="text-xs text-slate-500">
@@ -97,16 +97,16 @@ export function AdminDashboard({ now }: { now: Date }) {
 
         <Card title="Approvals & alerts" action={{ label: "Approvals", href: "/hrm/approvals" }}>
           <ApprovalList items={approvals} actionLabel="Approve" allowForward onDecide={(id, d) => !!hr && decideFromFeed(hr, id, d, "Sana Malik")} />
-          <div className="mt-3 border-t border-slate-100 pt-3">
+          <div className="mt-3 border-t border-navy-50 pt-3">
             <div className="mb-1 text-xs font-medium text-slate-500">Overdue tasks</div>
             {overdueTasks.length === 0 ? (
               <Empty>No overdue tasks</Empty>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-navy-50">
                 {overdueTasks.map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-2 py-2 text-[13px]">
                     <div className="min-w-0">
-                      <div className="truncate text-slate-800">{t.title}</div>
+                      <div className="truncate text-navy-800">{t.title}</div>
                       <div className="text-xs text-slate-500">{employeeName(t.assigneeId)}</div>
                     </div>
                     <Badge color="red">Due {dateShort(t.dueAt)}</Badge>

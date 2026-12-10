@@ -54,9 +54,31 @@ export function DailySheet({ hr }: { hr: HR }) {
       )}
 
       <Card bodyClass="p-0">
-        <div className="overflow-x-auto">
+        {/* Phones: cards */}
+        <ul className="divide-y divide-navy-50 md:hidden">
+          {rows.map(({ e, p, s }) => (
+            <li key={e.id} className="flex items-center gap-3 px-4 py-3">
+              <Avatar name={e.name} src={e.picture} size={38} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold text-navy-900">{e.name}</div>
+                <div className="tabular text-xs text-slate-500">
+                  {p?.checkIn ? <>In {fmtTime(p.checkIn)} · Out {p.checkOut ? fmtTime(p.checkOut) : isToday ? "—" : <span className="text-rose-600">missing</span>}</> : e.department}
+                </div>
+              </div>
+              <StatusBadge status={s} today={isToday} />
+              {role === "superadmin" && (
+                <button
+                  className="grid h-9 w-9 place-items-center rounded-full text-slate-400 active:bg-navy-50" aria-label={`Edit ${e.name}`}
+                  onClick={() => setEditing({ id: e.id, in: p?.checkIn ?? "", out: p?.checkOut ?? "" })}
+                ><Pencil size={15} /></button>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[720px] text-left text-[13px]">
-            <thead className="bg-slate-50 text-xs text-slate-500">
+            <thead className="bg-navy-50/60 text-xs font-semibold text-navy-700/70">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Employee</th>
                 <th className="px-4 py-2.5 font-medium">Check in</th>
@@ -67,14 +89,14 @@ export function DailySheet({ hr }: { hr: HR }) {
                 {role === "superadmin" && <th />}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-navy-50">
               {rows.map(({ e, p, s }) => (
-                <tr key={e.id} className="hover:bg-slate-50">
+                <tr key={e.id} className="hover:bg-navy-50/50">
                   <td className="px-4 py-2">
                     <Link href={`/hrm/employees/${e.id}`} className="flex items-center gap-2.5">
                       <Avatar name={e.name} src={e.picture} size={28} />
                       <div>
-                        <div className="font-medium text-slate-900">{e.name}</div>
+                        <div className="font-medium text-navy-900">{e.name}</div>
                         <div className="text-xs text-slate-500">{e.department}</div>
                       </div>
                     </Link>
@@ -141,7 +163,7 @@ export function MonthlySummary({ hr }: { hr: HR }) {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Button variant="secondary" size="sm" onClick={() => shift(-1)} aria-label="Previous month"><ChevronLeft size={14} /></Button>
-        <span className="w-36 text-center text-sm font-medium text-slate-800">{new Date(ym.y, ym.m).toLocaleDateString("en-PK", { month: "long", year: "numeric" })}</span>
+        <span className="w-36 text-center text-sm font-medium text-navy-800">{new Date(ym.y, ym.m).toLocaleDateString("en-PK", { month: "long", year: "numeric" })}</span>
         <Button variant="secondary" size="sm" disabled={isCurrent} onClick={() => shift(1)} aria-label="Next month"><ChevronRight size={14} /></Button>
         <span className="ml-2 text-xs text-slate-500">{workingDays} working days{isCurrent ? " so far" : ""}</span>
         <div className="ml-auto flex flex-wrap gap-3 text-[11px] text-slate-500">
@@ -154,9 +176,9 @@ export function MonthlySummary({ hr }: { hr: HR }) {
       <Card bodyClass="p-0">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] text-left text-[13px]">
-            <thead className="bg-slate-50 text-xs text-slate-500">
+            <thead className="bg-navy-50/60 text-xs font-semibold text-navy-700/70">
               <tr>
-                <th className="px-4 py-2.5 font-medium">Employee</th>
+                <th className="sticky left-0 z-10 bg-navy-50 px-4 py-2.5 font-medium">Employee</th>
                 <th className="px-2 py-2.5 font-medium">Days</th>
                 <th className="px-2 py-2.5 text-right font-medium">Present</th>
                 <th className="px-2 py-2.5 text-right font-medium">Late</th>
@@ -165,14 +187,14 @@ export function MonthlySummary({ hr }: { hr: HR }) {
                 <th className="px-4 py-2.5 text-right font-medium">Hours</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-navy-50">
               {active.map((e) => {
                 const st = days.map((d) => (d === hr.today && hr.statusOf(e.id, d) === "absent" ? "upcoming" : hr.statusOf(e.id, d)));
                 const c = (s: DayStatus) => st.filter((x) => x === s).length;
                 const hours = days.reduce((sum, d) => { const p = hr.punchOf(e.id, d); return sum + hoursBetween(p?.checkIn, p?.checkOut); }, 0);
                 return (
-                  <tr key={e.id} className="hover:bg-slate-50">
-                    <td className="whitespace-nowrap px-4 py-2 font-medium text-slate-900">
+                  <tr key={e.id} className="hover:bg-navy-50/50">
+                    <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-4 py-2 font-medium text-navy-900">
                       <Link href={`/hrm/employees/${e.id}`}>{e.name}</Link>
                     </td>
                     <td className="px-2 py-2">
@@ -228,7 +250,7 @@ export function LeaveRequests({ hr }: { hr: HR }) {
       </div>
       <Card bodyClass="px-5 py-1">
         {list.length === 0 ? <Empty>No pending leave requests</Empty> : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-navy-50">
             {list.map((l) => {
               const e = hr.employee(l.employeeId);
               const used = l.type !== "Short Leave" ? hr.leaveUsed(l.employeeId, l.type, parseYmd(l.from).getFullYear()) : 0;
@@ -237,7 +259,7 @@ export function LeaveRequests({ hr }: { hr: HR }) {
                   <Avatar name={e?.name ?? "?"} src={e?.picture} size={32} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[13px] font-medium text-slate-900">{e?.name}</span>
+                      <span className="text-[13px] font-medium text-navy-900">{e?.name}</span>
                       <Badge color="brand">{l.type}</Badge>
                       <StageBadge stage={l.stage} />
                     </div>
@@ -271,14 +293,14 @@ export function CorrectionRequests({ hr }: { hr: HR }) {
   return (
     <Card bodyClass="px-5 py-1">
       {list.length === 0 ? <Empty>No correction requests</Empty> : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-navy-50">
           {list.map((c) => {
             const p = hr.punchOf(c.employeeId, c.date);
             return (
               <li key={c.id} className="flex flex-wrap items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[13px] font-medium text-slate-900">{hr.nameOf(c.employeeId)}</span>
+                    <span className="text-[13px] font-medium text-navy-900">{hr.nameOf(c.employeeId)}</span>
                     <span className="text-xs text-slate-500">{fmtDate(c.date, { weekday: "short", day: "numeric", month: "short" })}</span>
                     <StageBadge stage={c.stage} />
                   </div>
@@ -308,11 +330,11 @@ export function Holidays({ hr, editable }: { hr: HR; editable: boolean }) {
   const exists = hr.holidays.some((h) => h.date === form.date);
 
   const list = (items: typeof hr.holidays, muted = false) => (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-navy-50">
       {items.map((h) => (
         <li key={h.date} className={`flex items-center gap-3 py-2.5 text-[13px] ${muted ? "text-slate-400" : ""}`}>
           <span className="tabular w-36 text-slate-500">{fmtDate(h.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span>
-          <span className={`flex-1 font-medium ${muted ? "" : "text-slate-800"}`}>{h.name}</span>
+          <span className={`flex-1 font-medium ${muted ? "" : "text-navy-800"}`}>{h.name}</span>
           {editable && !muted && (
             <button onClick={() => hr.removeHoliday(h.date)} className="text-slate-400 hover:text-rose-600" aria-label={`Remove ${h.name}`}><Trash2 size={14} /></button>
           )}

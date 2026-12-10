@@ -54,12 +54,12 @@ export function DocumentsEditor({ docs, today, canUpload, canVerify, canRemove, 
       {docs.length === 0 ? (
         <div className="py-3 text-center text-[13px] text-slate-400">No documents uploaded</div>
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-navy-50">
           {docs.map((d) => (
             <li key={d.id} className="flex items-center gap-3 py-2">
               <FileText size={16} className="shrink-0 text-slate-400" />
               <div className="min-w-0 flex-1">
-                <div className="text-[13px] font-medium text-slate-800">{d.kind}</div>
+                <div className="text-[13px] font-medium text-navy-800">{d.kind}</div>
                 <div className="truncate text-xs text-slate-500">{d.fileName} · {d.sizeKb} KB · {fmtDate(d.uploadedAt)}</div>
               </div>
               {d.verified ? (
@@ -82,7 +82,7 @@ export function DocumentsEditor({ docs, today, canUpload, canVerify, canRemove, 
         </ul>
       )}
       {canUpload && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
           <Select value={kind} onChange={(e) => setKind(e.target.value as DocKind)} options={DOC_KINDS} className="!w-44" />
           <input ref={input} type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
           <Button type="button" variant="secondary" onClick={() => input.current?.click()}>

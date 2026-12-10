@@ -13,13 +13,13 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { CURRENT_EMPLOYEE_ID } from "@/lib/data";
 import { fmtDate } from "@/lib/dates";
 
-const DEPTS = ["All departments", "Sales", "Support", "Operations", "Accounts", "HR", "Reception"];
+const DEPTS = ["All depts", "Sales", "Support", "Operations", "Accounts", "HR", "Reception"];
 
 export default function EmployeesPage() {
   const { role } = useRole();
   const hr = useHR();
   const [q, setQ] = useState("");
-  const [dept, setDept] = useState("All departments");
+  const [dept, setDept] = useState("All depts");
   const [status, setStatus] = useState("Active");
   const [type, setType] = useState("All types");
 
@@ -28,7 +28,7 @@ export default function EmployeesPage() {
     const s = q.trim().toLowerCase();
     return hr.employees.filter((e) =>
       (!s || [e.name, e.cnic, e.phone, e.designation, e.id].some((v) => v.toLowerCase().includes(s))) &&
-      (dept === "All departments" || e.department === dept) &&
+      (dept === "All depts" || e.department === dept) &&
       (status === "All" || e.filingStatus === status) &&
       (type === "All types" || e.employmentType === type),
     );
@@ -56,7 +56,7 @@ export default function EmployeesPage() {
         subtitle={`${hr.employees.filter((e) => e.filingStatus === "Active").length} active employees`}
         right={
           <div className="flex gap-2">
-            {role === "superadmin" && <Button variant="secondary" onClick={exportCsv}><Download size={14} /> Export CSV</Button>}
+            {role === "superadmin" && <Button variant="secondary" onClick={exportCsv} className="hidden sm:inline-flex"><Download size={14} /> Export CSV</Button>}
             <Link href="/hrm/employees/new"><Button><Plus size={14} /> Add employee</Button></Link>
           </div>
         }
@@ -64,13 +64,13 @@ export default function EmployeesPage() {
 
       {pendingChanges.length > 0 && (
         <Card title={`Profile change requests (${pendingChanges.length})`} className="mb-4">
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-navy-50">
             {pendingChanges.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-3 py-2 text-[13px]">
-                <div className="min-w-0 flex-1">
-                  <span className="font-medium text-slate-800">{hr.nameOf(c.employeeId)}</span>
+              <li key={c.id} className="flex flex-wrap items-center gap-2 py-2.5 text-[13px] sm:gap-3">
+                <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                  <span className="font-medium text-navy-800">{hr.nameOf(c.employeeId)}</span>
                   <span className="text-slate-500"> wants to change {c.field} to </span>
-                  <span className="text-slate-800">{c.newValue}</span>
+                  <span className="text-navy-800">{c.newValue}</span>
                 </div>
                 <StageBadge stage={c.stage} />
                 <Button size="sm" variant="secondary" onClick={() => hr.decideProfileChange(c.id, "reject")}>Reject</Button>
@@ -82,19 +82,45 @@ export default function EmployeesPage() {
       )}
 
       <Card bodyClass="p-0">
-        <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
+        <div className="flex flex-wrap gap-2 border-b border-navy-50 p-3">
           <div className="relative min-w-52 flex-1">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input placeholder="Search name, CNIC, phone, designation" value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" />
           </div>
-          <Select value={dept} onChange={(e) => setDept(e.target.value)} options={DEPTS} className="!w-44" />
-          <Select value={type} onChange={(e) => setType(e.target.value)} options={["All types", "Full time", "Contract", "Internship", "Temporary"]} className="!w-36" />
-          <Select value={status} onChange={(e) => setStatus(e.target.value)} options={["Active", "In-Active", "All"]} className="!w-32" />
+          <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
+            <Select value={dept} onChange={(e) => setDept(e.target.value)} options={DEPTS} className="sm:!w-44" />
+            <Select value={type} onChange={(e) => setType(e.target.value)} options={["All types", "Full time", "Contract", "Internship", "Temporary"]} className="sm:!w-36" />
+            <Select value={status} onChange={(e) => setStatus(e.target.value)} options={["Active", "In-Active", "All"]} className="sm:!w-32" />
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Phones: cards */}
+        <ul className="divide-y divide-navy-50 md:hidden">
+          {rows.map((e) => {
+            const missing = missingDocs(e.documents).length;
+            return (
+              <li key={e.id}>
+                <Link href={`/hrm/employees/${e.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-navy-50">
+                  <Avatar name={e.name} src={e.picture} size={42} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold text-navy-900">{e.name}</div>
+                    <div className="truncate text-xs text-slate-500">{e.designation} · {e.department}</div>
+                    <div className="mt-1 flex gap-1.5">
+                      {e.filingStatus !== "Active" && <Badge color="red">In-Active</Badge>}
+                      {missing > 0 ? <Badge color="amber">{missing} docs missing</Badge> : <Badge color="green">Docs complete</Badge>}
+                    </div>
+                  </div>
+                  <ChevronRight size={18} className="shrink-0 text-slate-300" />
+                </Link>
+              </li>
+            );
+          })}
+          {rows.length === 0 && <li className="py-10 text-center text-sm text-slate-400">No employees match these filters</li>}
+        </ul>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[820px] text-left text-[13px]">
-            <thead className="bg-slate-50 text-xs text-slate-500">
+            <thead className="bg-navy-50/60 text-xs font-semibold text-navy-700/70">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Employee</th>
                 <th className="px-4 py-2.5 font-medium">Department</th>
@@ -106,17 +132,17 @@ export default function EmployeesPage() {
                 <th />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-navy-50">
               {rows.map((e) => {
                 const missing = missingDocs(e.documents);
                 const unverified = e.documents.filter((d) => !d.verified).length;
                 return (
-                  <tr key={e.id} className="hover:bg-slate-50">
+                  <tr key={e.id} className="hover:bg-navy-50/50">
                     <td className="px-4 py-2.5">
                       <Link href={`/hrm/employees/${e.id}`} className="flex items-center gap-3">
                         <Avatar name={e.name} src={e.picture} size={32} />
                         <div>
-                          <div className="font-medium text-slate-900">{e.name}</div>
+                          <div className="font-medium text-navy-900">{e.name}</div>
                           <div className="text-xs text-slate-500">{e.designation}</div>
                         </div>
                       </Link>

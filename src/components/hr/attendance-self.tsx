@@ -29,16 +29,16 @@ export function CheckInCard({ hr, employeeId, now }: { hr: HR; employeeId: strin
       <div className="flex items-center justify-between">
         <div>
           <div className="text-xs text-slate-500">Checked in</div>
-          <div className="tabular text-2xl font-semibold text-slate-900">{p?.checkIn ? fmtTime(p.checkIn) : "—"}</div>
+          <div className="tabular text-2xl font-semibold text-navy-900">{p?.checkIn ? fmtTime(p.checkIn) : "—"}</div>
           <div className="mt-1">{p?.checkIn ? <StatusBadge status={status} /> : dayOff ? <StatusBadge status={status} /> : null}</div>
         </div>
         <div className="text-right">
           <div className="text-xs text-slate-500">Checked out</div>
-          <div className="tabular text-2xl font-semibold text-slate-900">{p?.checkOut ? fmtTime(p.checkOut) : "—"}</div>
+          <div className="tabular text-2xl font-semibold text-navy-900">{p?.checkOut ? fmtTime(p.checkOut) : "—"}</div>
           <div className="mt-1 text-xs text-slate-500">Shift ends {fmtTime(end)}</div>
         </div>
       </div>
-      <div className="mt-4 text-xs text-slate-500">Worked today: <span className="tabular font-medium text-slate-800">{fmtHours(worked) === "—" ? "0h 00m" : fmtHours(worked)}</span></div>
+      <div className="mt-4 text-xs text-slate-500">Worked today: <span className="tabular font-medium text-navy-800">{fmtHours(worked) === "—" ? "0h 00m" : fmtHours(worked)}</span></div>
       <div className="mt-4">
         {!p?.checkIn ? (
           <Button className="w-full !py-2.5" onClick={() => hr.checkIn(employeeId)} disabled={dayOff}>
@@ -73,14 +73,14 @@ function MonthCalendar({ hr, employeeId }: { hr: HR; employeeId: string }) {
     <Card>
       <div className="mb-4 flex items-center gap-2">
         <Button variant="secondary" size="sm" onClick={() => shift(-1)} aria-label="Previous month"><ChevronLeft size={14} /></Button>
-        <span className="w-36 text-center text-sm font-semibold text-slate-800">{new Date(ym.y, ym.m).toLocaleDateString("en-PK", { month: "long", year: "numeric" })}</span>
+        <span className="w-36 text-center text-sm font-semibold text-navy-800">{new Date(ym.y, ym.m).toLocaleDateString("en-PK", { month: "long", year: "numeric" })}</span>
         <Button variant="secondary" size="sm" disabled={isCurrent} onClick={() => shift(1)} aria-label="Next month"><ChevronRight size={14} /></Button>
       </div>
       <div className="mb-4 grid grid-cols-4 gap-2 text-center">
         {([["present", "Present"], ["late", "Late"], ["absent", "Absent"], ["leave", "Leave"]] as const).map(([s, l]) => (
           <div key={s} className="rounded-lg bg-slate-50 py-2">
             <div className="text-[11px] text-slate-500">{l}</div>
-            <div className="tabular text-lg font-semibold text-slate-900">{c(s)}</div>
+            <div className="tabular text-lg font-semibold text-navy-900">{c(s)}</div>
           </div>
         ))}
       </div>
@@ -177,11 +177,11 @@ export function MyAttendance({ hr, employeeId }: { hr: HR; employeeId: string })
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
         <Card title="My leave requests">
           {myLeaves.length === 0 ? <Empty>No leave requests</Empty> : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-navy-50">
               {myLeaves.map((l) => (
                 <li key={l.id} className="flex items-center justify-between gap-2 py-2.5">
                   <div className="min-w-0">
-                    <div className="text-[13px] font-medium text-slate-800">{l.type}</div>
+                    <div className="text-[13px] font-medium text-navy-800">{l.type}</div>
                     <div className="truncate text-xs text-slate-500">
                       {l.type === "Short Leave" ? `${fmtDate(l.from)} · ${l.hours}` : `${fmtDate(l.from)}${l.to !== l.from ? ` – ${fmtDate(l.to)}` : ""}`} · {l.reason}
                     </div>
@@ -194,11 +194,11 @@ export function MyAttendance({ hr, employeeId }: { hr: HR; employeeId: string })
         </Card>
         <Card title="My correction requests">
           {myCorr.length === 0 ? <Empty>No correction requests</Empty> : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-navy-50">
               {myCorr.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-2 py-2.5">
                   <div className="min-w-0">
-                    <div className="text-[13px] font-medium text-slate-800">{fmtDate(c.date, { weekday: "short", day: "numeric", month: "short" })}</div>
+                    <div className="text-[13px] font-medium text-navy-800">{fmtDate(c.date, { weekday: "short", day: "numeric", month: "short" })}</div>
                     <div className="truncate text-xs text-slate-500">
                       {c.checkIn && `In ${fmtTime(c.checkIn)} `}{c.checkOut && `Out ${fmtTime(c.checkOut)}`} · {c.reason}
                     </div>
@@ -211,10 +211,10 @@ export function MyAttendance({ hr, employeeId }: { hr: HR; employeeId: string })
         </Card>
         <Card title="Upcoming holidays">
           {upcomingHolidays.length === 0 ? <Empty>None announced</Empty> : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-navy-50">
               {upcomingHolidays.map((h) => (
                 <li key={h.date} className="flex justify-between py-2.5 text-[13px]">
-                  <span className="font-medium text-slate-800">{h.name}</span>
+                  <span className="font-medium text-navy-800">{h.name}</span>
                   <span className="text-slate-500">{fmtDate(h.date, { weekday: "short", day: "numeric", month: "short" })}</span>
                 </li>
               ))}

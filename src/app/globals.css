@@ -1,18 +1,51 @@
 @import "tailwindcss";
 
+/*
+ * Pinnacle Ecom Service brand colours, taken from the logo.
+ *   brand = teal  (logo bars and ring)   #0A6B7A
+ *   navy  = navy blue (logo swoosh and wordmark) #0B4A8A, darkened for the sidebar
+ */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-brand-50: #eefaf7;
-  --color-brand-100: #d5f2ea;
-  --color-brand-500: #14a07f;
-  --color-brand-600: #0e8468;
-  --color-brand-700: #0d6a55;
-  --color-brand-900: #0b3d33;
+  --font-sans: "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+  --color-brand-50: #ecf7f8;
+  --color-brand-100: #d0edf0;
+  --color-brand-200: #a3dae0;
+  --color-brand-300: #6cc0ca;
+  --color-brand-400: #2fa2b0;
+  --color-brand-500: #0f8697;
+  --color-brand-600: #0a6b7a;
+  --color-brand-700: #095765;
+  --color-brand-800: #0a4651;
+  --color-brand-900: #083a43;
+
+  --color-navy-50: #eef3fa;
+  --color-navy-100: #d6e2f3;
+  --color-navy-200: #aec5e7;
+  --color-navy-500: #1d5fae;
+  --color-navy-600: #0b4a8a;
+  --color-navy-700: #0c3d73;
+  --color-navy-800: #0b305c;
+  --color-navy-900: #0a2447;
+  --color-navy-950: #061631;
 }
 
 html, body {
-  background: #f6f7f9;
-  color: #0f172a;
+  background: #f4f7fb;
+  color: #0a2447;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .tabular { font-variant-numeric: tabular-nums; }
+
+/* Room for the phone home-bar */
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+/* Hide scrollbars on horizontal pill rows but keep them scrollable */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* Inputs at 16px on phones so iOS doesn't zoom in when typing */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; }
+}

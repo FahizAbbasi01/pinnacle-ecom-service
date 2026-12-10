@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { RoleProvider } from "@/components/role-context";
 import { Shell } from "@/components/shell";
@@ -6,7 +6,15 @@ import { HRProvider } from "@/components/hr-store";
 
 export const metadata: Metadata = {
   title: "Pinnacle Office",
-  description: "Pinnacle Ecom Services – CRM & HRM office software",
+  description: "Pinnacle Ecom Service – CRM & HRM office software",
+  appleWebApp: { capable: true, title: "Pinnacle Office", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0a2447",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

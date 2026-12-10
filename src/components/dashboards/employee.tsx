@@ -7,8 +7,10 @@ import {
   getOpenTickets, getTasks, getVisitorsToday, getProjects,
 } from "@/lib/data";
 import type { Task } from "@/lib/types";
-import { countdown, dateShort, time } from "@/lib/format";
-import { Badge, Card, Empty, PageHeader, Progress } from "../ui";
+import { countdown, dateShort, greeting, time } from "@/lib/format";
+import { Badge, Card, Empty, Hero, HeroStat, Progress } from "../ui";
+import { fmtTime } from "@/lib/dates";
+import { OFFICE_POLICY } from "@/lib/policy";
 import { TicketList } from "../widgets";
 import { useHR } from "../hr-store";
 import { CheckInCard } from "../hr/attendance-self";
@@ -17,6 +19,7 @@ import { approvalsFeed } from "../hr/dashboard-feed";
 export function EmployeeDashboard({ now }: { now: Date }) {
   const me = CURRENT_EMPLOYEE_ID;
   const hr = useHR();
+  const myPunch = hr?.punchOf(me, hr.today);
   const [tasks, setTasks] = useState<Task[]>(getTasks(now).filter((t) => t.assigneeId === me));
 
   const followUps = getFollowUpsToday(now).filter((f) => f.agentId === me);
@@ -41,7 +44,14 @@ export function EmployeeDashboard({ now }: { now: Date }) {
 
   return (
     <>
-      <PageHeader title="Good day, Bilal" subtitle="My day · Sales Officer" />
+      <Hero title={`${greeting(now)}, Bilal`} subtitle={`My day · ${now.toLocaleDateString("en-PK", { weekday: "long", day: "numeric", month: "long" })}`}>
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
+          <HeroStat label="Checked in" value={myPunch?.checkIn ? fmtTime(myPunch.checkIn) : "Not yet"} hint={myPunch?.checkOut ? `Out ${fmtTime(myPunch.checkOut)}` : "Shift 9:00 – 5:30"} />
+          <HeroStat label="Open tasks" value={String(tasks.filter((t) => t.status !== "completed").length)} hint={`${tasks.filter((t) => t.status !== "completed" && t.dueAt < now).length} overdue`} />
+          <HeroStat label="Follow-ups today" value={String(followUps.filter((f) => !f.done).length)} hint={`${followUps.filter((f) => f.done).length} done`} />
+          <HeroStat label="Casual leave left" value={hr ? String(OFFICE_POLICY.leaveEntitlement.Casual - hr.leaveUsed(me, "Casual", now.getFullYear())) : "—"} hint={`of ${OFFICE_POLICY.leaveEntitlement.Casual} days`} />
+        </div>
+      </Hero>
 
       <div className="grid gap-4 xl:grid-cols-3">
         {/* Check in / out */}
@@ -49,14 +59,14 @@ export function EmployeeDashboard({ now }: { now: Date }) {
 
         {/* Tasks */}
         <Card title="My tasks & targets" className="xl:col-span-2" action={{ label: "All tasks", href: "/hrm/tasks" }}>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-navy-50">
             {tasks.map((t) => {
               const overdue = t.status !== "completed" && t.dueAt < now;
               const [c, label] = statusBadge[t.status];
               return (
                 <li key={t.id} className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <div className={`truncate text-[13px] font-medium ${t.status === "completed" ? "text-slate-400 line-through" : "text-slate-800"}`}>{t.title}</div>
+                    <div className={`truncate text-[13px] font-medium ${t.status === "completed" ? "text-slate-400 line-through" : "text-navy-800"}`}>{t.title}</div>
                     <div className={`text-xs ${overdue ? "font-medium text-rose-600" : "text-slate-500"}`}>
                       {overdue ? "Overdue · " : "Due "}
                       {dateShort(t.dueAt)} {time(t.dueAt)}
@@ -75,7 +85,7 @@ export function EmployeeDashboard({ now }: { now: Date }) {
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
         <Card title="Today's follow-ups" action={{ label: "My leads", href: "/crm/leads" }}>
           {followUps.length === 0 ? <Empty>No follow-ups today</Empty> : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-navy-50">
               {followUps.map((f) => {
                 const cd = countdown(f.dueAt, now);
                 return (
@@ -84,7 +94,7 @@ export function EmployeeDashboard({ now }: { now: Date }) {
                       {f.channel === "Call" ? <Phone size={13} /> : <MessageCircle size={13} />}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className={`truncate text-[13px] font-medium ${f.done ? "text-slate-400 line-through" : "text-slate-800"}`}>{f.clientName}</div>
+                      <div className={`truncate text-[13px] font-medium ${f.done ? "text-slate-400 line-through" : "text-navy-800"}`}>{f.clientName}</div>
                       <div className="text-xs text-slate-500">{f.attempt === 1 ? "1st contact" : f.attempt === 2 ? "2nd contact" : `Follow-up #${f.attempt}`} · {f.channel}</div>
                     </div>
                     <span className={`tabular text-xs ${f.done ? "text-emerald-600" : cd.overdue ? "font-medium text-rose-600" : "text-slate-600"}`}>
@@ -109,7 +119,7 @@ export function EmployeeDashboard({ now }: { now: Date }) {
                   {n.kind === "announcement" ? <Megaphone size={13} /> : n.kind === "approval" ? <CheckCircle2 size={13} /> : <UserPlus size={13} />}
                 </div>
                 <div>
-                  <div className="text-slate-800">{n.text}</div>
+                  <div className="text-navy-800">{n.text}</div>
                   <div className="text-xs text-slate-400">{dateShort(n.at)} · {time(n.at)}</div>
                 </div>
               </li>
@@ -124,7 +134,7 @@ export function EmployeeDashboard({ now }: { now: Date }) {
             {projects.map((p) => (
               <li key={p.id}>
                 <div className="flex justify-between text-[13px]">
-                  <span className="font-medium text-slate-800">{p.client}</span>
+                  <span className="font-medium text-navy-800">{p.client}</span>
                   <span className="tabular text-slate-600">{p.progress}%</span>
                 </div>
                 <div className="mb-1 text-xs text-slate-500">{p.name} · due {dateShort(p.deadline)}</div>
@@ -135,13 +145,13 @@ export function EmployeeDashboard({ now }: { now: Date }) {
         </Card>
 
         <Card title="My requests" action={{ label: "All requests", href: "/hrm/approvals" }}>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-navy-50">
             {requests.map((r) => {
               const [c, label] = stageBadge[r.stage];
               return (
                 <li key={r.id} className="flex items-center justify-between gap-2 py-2.5">
                   <div className="min-w-0">
-                    <div className="text-[13px] font-medium text-slate-800">{r.kind}</div>
+                    <div className="text-[13px] font-medium text-navy-800">{r.kind}</div>
                     <div className="truncate text-xs text-slate-500">{r.detail}</div>
                   </div>
                   <Badge color={c}>{label}</Badge>
@@ -153,11 +163,11 @@ export function EmployeeDashboard({ now }: { now: Date }) {
 
         <Card title="Visitors for me today" action={{ label: "Visitors", href: "/crm/visitors" }}>
           {visitors.length === 0 ? <Empty>No visitors</Empty> : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-navy-50">
               {visitors.map((v) => (
                 <li key={v.id} className="py-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-medium text-slate-800">{v.name}</span>
+                    <span className="text-[13px] font-medium text-navy-800">{v.name}</span>
                     {v.timeOut ? <Badge>Left</Badge> : <Badge color="green">Waiting / inside</Badge>}
                   </div>
                   <div className="text-xs text-slate-500">{v.purpose} · arrived {time(v.timeIn)}</div>

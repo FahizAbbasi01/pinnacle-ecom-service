@@ -23,8 +23,8 @@ export default function NewEmployeePage() {
 
   return (
     <>
-      <Link href="/hrm/employees" className="mb-3 flex w-fit items-center gap-1 text-xs text-slate-500 hover:text-slate-800"><ArrowLeft size={13} /> All employees</Link>
-      <h1 className="mb-5 text-xl font-semibold text-slate-900">Add employee</h1>
+      <Link href="/hrm/employees" className="mb-3 flex w-fit items-center gap-1 text-xs text-slate-500 hover:text-navy-800"><ArrowLeft size={13} /> All employees</Link>
+      <h1 className="mb-5 text-xl font-semibold text-navy-900">Add employee</h1>
       <EmployeeForm
         initial={emptyDraft(hr.today)}
         role={role}

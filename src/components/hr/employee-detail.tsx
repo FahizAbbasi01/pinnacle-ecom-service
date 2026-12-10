@@ -20,7 +20,7 @@ function Row({ label, value }: { label: string; value?: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[140px_1fr] gap-2 py-1.5 text-[13px]">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="text-slate-900">{value || <span className="text-slate-400">—</span>}</dd>
+      <dd className="text-navy-900">{value || <span className="text-slate-400">—</span>}</dd>
     </div>
   );
 }
@@ -49,8 +49,8 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
   if (editing) {
     return (
       <>
-        <button onClick={() => setEditing(false)} className="mb-3 flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800"><ArrowLeft size={13} /> Back to profile</button>
-        <h1 className="mb-5 text-xl font-semibold text-slate-900">Edit {e.name}</h1>
+        <button onClick={() => setEditing(false)} className="mb-3 flex items-center gap-1 text-xs text-slate-500 hover:text-navy-800"><ArrowLeft size={13} /> Back to profile</button>
+        <h1 className="mb-5 text-xl font-semibold text-navy-900">Edit {e.name}</h1>
         <EmployeeForm
           initial={e} role={role} now={now} today={hr.today}
           onCancel={() => setEditing(false)}
@@ -68,7 +68,7 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
   return (
     <>
       {!self && (
-        <Link href="/hrm/employees" className="mb-3 flex w-fit items-center gap-1 text-xs text-slate-500 hover:text-slate-800"><ArrowLeft size={13} /> All employees</Link>
+        <Link href="/hrm/employees" className="mb-3 flex w-fit items-center gap-1 text-xs text-slate-500 hover:text-navy-800"><ArrowLeft size={13} /> All employees</Link>
       )}
 
       {saved && <div className="mb-4 rounded-lg bg-emerald-50 px-4 py-2 text-[13px] text-emerald-800">{saved}</div>}
@@ -76,7 +76,7 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
       <div className="mb-5 flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-5">
         <Avatar name={e.name} src={e.picture} size={64} />
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-semibold text-slate-900">{e.name}</h1>
+          <h1 className="text-lg font-semibold text-navy-900">{e.name}</h1>
           <div className="text-[13px] text-slate-500">{e.designation} · {e.department} · {e.id}</div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             <Badge color={e.filingStatus === "Active" ? "green" : "red"}>{e.filingStatus}</Badge>
@@ -171,7 +171,7 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
 
       {self && myChanges.length > 0 && (
         <Card title="My change requests" className="mt-4">
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-navy-50">
             {myChanges.map((c) => (
               <li key={c.id} className="flex items-center justify-between py-2 text-[13px]">
                 <span><span className="font-medium">{c.field}</span> → {c.newValue}</span>

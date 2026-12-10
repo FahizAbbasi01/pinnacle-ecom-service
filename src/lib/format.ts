@@ -32,3 +32,8 @@ export function countdown(due: Date, now: Date): { text: string; overdue: boolea
 export function initials(name: string): string {
   return name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 }
+
+export function greeting(now: Date): string {
+  const h = now.getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}

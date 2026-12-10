@@ -30,7 +30,7 @@ export function AttendanceSnapshot({ records }: { records: AttendanceRecord[] })
   return (
     <div>
       <div className="flex items-baseline gap-2">
-        <span className="tabular text-3xl font-semibold text-slate-900">{inOffice}</span>
+        <span className="tabular text-3xl font-semibold text-navy-900">{inOffice}</span>
         <span className="text-sm text-slate-500">of {total} in office</span>
       </div>
       <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-slate-100">
@@ -43,7 +43,7 @@ export function AttendanceSnapshot({ records }: { records: AttendanceRecord[] })
           <div key={a.key} className="flex items-center gap-2 whitespace-nowrap text-[13px]">
             <span className={`h-2 w-2 rounded-full ${a.dot}`} />
             <span className="text-slate-600">{a.label}</span>
-            <span className="tabular ml-auto font-medium text-slate-900">{counts[a.key]}</span>
+            <span className="tabular ml-auto font-medium text-navy-900">{counts[a.key]}</span>
           </div>
         ))}
       </div>
@@ -56,7 +56,7 @@ export function NotInOfficeList({ records }: { records: AttendanceRecord[] }) {
   const order = { late: 0, absent: 1, leave: 2, present: 3 };
   rows.sort((a, b) => order[a.status] - order[b.status]);
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-navy-50">
       {rows.map((r) => (
         <li key={r.employeeId} className="flex items-center justify-between py-2 text-[13px]">
           <span className="text-slate-700">{employeeName(r.employeeId)}</span>
@@ -88,7 +88,7 @@ export function TicketList({ tickets, now, showAssignee = true, limit }: {
   const rows = withSla(tickets, now).slice(0, limit);
   if (!rows.length) return <Empty>No open tickets</Empty>;
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-navy-50">
       {rows.map((t) => (
         <li key={t.id} className="flex items-start gap-3 py-2.5">
           <div className="min-w-0 flex-1">
@@ -97,7 +97,7 @@ export function TicketList({ tickets, now, showAssignee = true, limit }: {
               <Badge color={PRIORITY_COLOR[t.priority]}>{SLA[t.priority].label}</Badge>
               <Badge>{t.type}</Badge>
             </div>
-            <div className="mt-1 truncate text-[13px] font-medium text-slate-800">{t.subject}</div>
+            <div className="mt-1 truncate text-[13px] font-medium text-navy-800">{t.subject}</div>
             <div className="text-xs text-slate-500">
               {t.customerName}
               {showAssignee && <> · {employeeName(t.assigneeId)}</>}
@@ -131,7 +131,7 @@ export function ApprovalList({ items, actionLabel, onDecide, allowForward = fals
   };
   if (!visible.length) return <Empty>Nothing waiting for you</Empty>;
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-navy-50">
       {visible.map((a) => (
         <li key={a.id} className="flex items-center gap-3 py-2.5">
           <div className="min-w-0 flex-1">
@@ -139,15 +139,15 @@ export function ApprovalList({ items, actionLabel, onDecide, allowForward = fals
               <Badge color="brand">{a.kind}</Badge>
               {a.amount && <span className="tabular text-xs font-medium text-slate-700">{pkr(a.amount)}</span>}
             </div>
-            <div className="mt-1 truncate text-[13px] text-slate-800">{a.detail}</div>
+            <div className="mt-1 truncate text-[13px] text-navy-800">{a.detail}</div>
             <div className="text-xs text-slate-500">{nameOf(a.requesterId)}</div>
           </div>
           <div className="flex shrink-0 gap-1.5">
-            <button onClick={() => act(a.id, "reject")} className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">
+            <button onClick={() => act(a.id, "reject")} className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-navy-50/50">
               Reject
             </button>
             {allowForward && (
-              <button onClick={() => act(a.id, "forward")} className="hidden rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:block">
+              <button onClick={() => act(a.id, "forward")} className="hidden rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-navy-50/50 sm:block">
                 Forward
               </button>
             )}
@@ -169,14 +169,14 @@ export function RevenueTrend({ finance }: { finance: FinanceSummary }) {
     <div>
       <div className="mb-3 flex gap-4 text-xs text-slate-600">
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand-500" /> Invoiced</span>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-slate-300" /> Received</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-navy-600" /> Received</span>
       </div>
       <div className="flex h-40 items-end gap-3">
         {finance.trend.map((t) => (
           <div key={t.month} className="flex flex-1 flex-col items-center gap-1.5">
             <div className="flex h-32 w-full items-end justify-center gap-1">
               <div className="w-1/3 max-w-5 rounded-t bg-brand-500" style={{ height: `${(t.invoiced / max) * 100}%` }} title={`Invoiced ${pkrShort(t.invoiced)}`} />
-              <div className="w-1/3 max-w-5 rounded-t bg-slate-300" style={{ height: `${(t.received / max) * 100}%` }} title={`Received ${pkrShort(t.received)}`} />
+              <div className="w-1/3 max-w-5 rounded-t bg-navy-600" style={{ height: `${(t.received / max) * 100}%` }} title={`Received ${pkrShort(t.received)}`} />
             </div>
             <span className="text-[11px] text-slate-500">{t.month}</span>
           </div>

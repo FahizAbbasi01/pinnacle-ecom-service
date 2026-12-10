@@ -45,6 +45,14 @@ Business rules from the requirements are in `src/lib/policy.ts`:
 - Payroll on the 10th of every month
 - SLA: Very High 2 hours, High 2 working days, Medium 4 working days, Low 7 working days (Sundays skipped)
 
+## Look & feel
+
+- Colours from the Pinnacle Ecom Service logo: navy blue, teal and white (tokens in `src/app/globals.css`:
+  `navy-*` and `brand-*` for teal)
+- Logo files in `public/brand/`; app icon in `src/app/icon.png`
+- **Phones:** bottom tab bar (Home, Attendance, Staff…) plus "More" for the full menu, card lists instead of
+  wide tables, larger buttons, and no zoom when typing. Staff can "Add to Home Screen" to open it like an app.
+
 ## Phase 2 – HRM core
 
 **Employee Profiles** (`/hrm/employees`)
