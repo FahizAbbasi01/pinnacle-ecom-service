@@ -1,0 +1,124 @@
+"use client";
+
+import { Banknote, HandCoins, Receipt, TrendingUp, Target, AlertTriangle, FolderKanban, Wallet } from "lucide-react";
+import {
+  getAttendanceToday, getApprovals, getFinance, getLeads, getOpenTickets, getProjects, employeeName,
+} from "@/lib/data";
+import type { LeadSource } from "@/lib/types";
+import { nextPayrollDate } from "@/lib/policy";
+import { dateShort, pkrShort } from "@/lib/format";
+import { Badge, BarList, Card, PageHeader, Progress, Stat } from "../ui";
+import { ApprovalList, AttendanceSnapshot, RevenueTrend, TicketList, withSla } from "../widgets";
+
+export function SuperAdminDashboard({ now }: { now: Date }) {
+  const finance = getFinance(now);
+  const leads = getLeads(now);
+  const tickets = getOpenTickets(now);
+  const attendance = getAttendanceToday(now);
+  const projects = getProjects(now);
+  const approvals = getApprovals(now).filter((a) => a.stage === "pending_l2");
+
+  const sources: LeadSource[] = ["Social Media", "Website", "Manual", "Other"];
+  const converted = leads.filter((l) => l.status === "converted").length;
+  const conversion = Math.round((converted / leads.length) * 100);
+  const breached = withSla(tickets, now).filter((t) => t.cd.overdue);
+  const collection = Math.round((finance.received / finance.invoiced) * 100);
+  const expensePct = Math.round((finance.expenses / finance.expenseLimit) * 100);
+  const activeProjects = projects.filter((p) => p.status !== "completed");
+  const payroll = nextPayrollDate(now);
+
+  const projectTone = { on_track: "green", at_risk: "amber", delayed: "red", completed: "gray" } as const;
+  const projectLabel = { on_track: "On track", at_risk: "At risk", delayed: "Delayed", completed: "Completed" };
+
+  return (
+    <>
+      <PageHeader
+        title="Super Admin Dashboard"
+        subtitle={`Company overview · ${finance.month}`}
+        right={<Badge color="brand"><Wallet size={11} className="mr-1" /> Next payroll run: {dateShort(payroll)}</Badge>}
+      />
+
+      {breached.length > 0 && (
+        <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-800">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <div>
+            <span className="font-semibold">{breached.length} complaints have breached SLA:</span>{" "}
+            {breached.map((t) => `${t.id} (${t.customerName}, ${employeeName(t.assigneeId)})`).join(" · ")}
+          </div>
+        </div>
+      )}
+
+      {/* Financial & billing KPIs */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Stat label="Invoiced this month" value={pkrShort(finance.invoiced)} icon={TrendingUp} hint="+9.7% vs last month" tone="good" />
+        <Stat label="Payments received" value={pkrShort(finance.received)} icon={Banknote} hint={`${collection}% collected`} tone={collection < 80 ? "warn" : "good"} />
+        <Stat label="Pending recoverable dues" value={pkrShort(finance.pendingDues)} icon={HandCoins} hint="From 14 clients" tone="warn" />
+        <Stat label="Monthly expenses" value={pkrShort(finance.expenses)} icon={Receipt} hint={`${expensePct}% of ${pkrShort(finance.expenseLimit)} limit`} tone={expensePct > 90 ? "bad" : "default"} />
+      </div>
+
+      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+        <Card title="Invoiced vs received (6 months)" className="xl:col-span-2" action={{ label: "Invoices", href: "/crm/invoices" }}>
+          <RevenueTrend finance={finance} />
+        </Card>
+
+        <Card title="CRM pipeline" action={{ label: "Leads", href: "/crm/leads" }}>
+          <div className="mb-4 grid grid-cols-2 gap-3">
+            <div>
+              <div className="text-xs text-slate-500">Total leads (30 days)</div>
+              <div className="tabular text-2xl font-semibold">{leads.length}</div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500">Conversion rate</div>
+              <div className="tabular text-2xl font-semibold">{conversion}%</div>
+            </div>
+          </div>
+          <BarList
+            rows={sources.map((s) => {
+              const n = leads.filter((l) => l.source === s).length;
+              return { label: s, value: n, sub: `${Math.round((n / leads.length) * 100)}%` };
+            })}
+          />
+        </Card>
+      </div>
+
+      {/* HRM & operations */}
+      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+        <Card title="Today's attendance" action={{ label: "Attendance", href: "/hrm/attendance" }}>
+          <AttendanceSnapshot records={attendance} />
+        </Card>
+
+        <Card title={`Active projects (${activeProjects.length})`} action={{ label: "Projects", href: "/hrm/projects" }}>
+          <ul className="space-y-3">
+            {activeProjects.map((p) => (
+              <li key={p.id}>
+                <div className="flex items-center justify-between gap-2 text-[13px]">
+                  <span className="truncate font-medium text-slate-800">{p.client}</span>
+                  <Badge color={projectTone[p.status]}>{projectLabel[p.status]}</Badge>
+                </div>
+                <div className="mb-1 text-xs text-slate-500">{p.name} · due {dateShort(p.deadline)}</div>
+                <Progress value={p.progress} tone={p.status === "delayed" ? "red" : p.status === "at_risk" ? "amber" : "brand"} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card title="Complaints by SLA" action={{ label: "All tickets", href: "/crm/complaints" }}>
+          <TicketList tickets={tickets} now={now} limit={5} />
+        </Card>
+      </div>
+
+      <div className="mt-4">
+        <Card title={`Pending final approvals (${approvals.length})`} action={{ label: "Approvals hub", href: "/hrm/approvals" }}>
+          <ApprovalList items={approvals} actionLabel="Approve" />
+        </Card>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Stat label="Open complaints" value={String(tickets.length)} icon={AlertTriangle} hint={`${breached.length} past SLA`} tone={breached.length ? "bad" : "good"} />
+        <Stat label="Converted this month" value={String(converted)} icon={Target} />
+        <Stat label="Projects delayed" value={String(projects.filter((p) => p.status === "delayed").length)} icon={FolderKanban} tone="bad" hint="Needs attention" />
+        <Stat label="Approvals waiting" value={String(approvals.length)} icon={Wallet} hint="Forwarded by Admin" />
+      </div>
+    </>
+  );
+}
