@@ -41,3 +41,19 @@ HR data lives in `src/components/hr-store.tsx`. Each list maps to a table and ea
 
 Day status (present / late / absent / leave / holiday / off) is **calculated**, not stored – see `statusOf()`.
 Keep it that way in the database too (a view or a query), so changing the grace time or adding a holiday updates past days automatically.
+
+## Phase 3 – CRM tables
+
+CRM data lives in `src/components/crm-store.tsx`:
+
+| Store list / action | Future table | Notes |
+|---|---|---|
+| `clients`, `addClient`, `saveClient`, `importClients`, `archiveClient`, `mergeClients`, `deleteClient` | `clients` | `archived` flag; delete and merge are Super Admin only |
+| `leads`, `addLead`, `updateLead`, `convertLead` | `leads` | `client_id` set on conversion; `next_follow_up_at` drives reminders |
+| `followUps`, `logFollowUp` | `lead_followups` | one row per contact; "1st / 2nd / follow-up #n" is the row order |
+| `autoAssign`, `setAutoAssign` | `settings` | round-robin pointer |
+| `tickets`, `addTicket`, `updateTicket`, `addTicketNote` | `tickets`, `ticket_notes` | due time is calculated from `created_at` + SLA, not stored |
+| `sla`, `setSla` | `settings` | hours or working days per priority |
+| `visitors`, `addVisitor`, `checkOutVisitor` | `visitors` | |
+| `calls`, `addCall` / `chats`, `addChat` | `call_logs`, `chat_logs` | `agent_id` = signed-in user |
+| `extensions`, `setExtension` | `employees.extension` | |

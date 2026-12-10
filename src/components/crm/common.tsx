@@ -1,0 +1,122 @@
+"use client";
+
+import { Search } from "lucide-react";
+import { useRole } from "../role-context";
+import { useHR } from "../hr-store";
+import { useCRM } from "../crm-store";
+import { actorId, ROLES } from "@/lib/roles";
+import { Input, Select } from "../forms";
+
+export type CRM = NonNullable<ReturnType<typeof useCRM>>;
+
+/** Who is using the app right now: role, employee id ("Agent: Auto") and a name lookup. */
+export function useActor() {
+  const { role } = useRole();
+  const hr = useHR();
+  const me = actorId(role);
+  return {
+    role,
+    me,
+    myName: ROLES.find((r) => r.id === role)!.person,
+    isSA: role === "superadmin",
+    isAdmin: role === "admin",
+    isStaff: role === "employee",
+    nameOf: (id: string) => hr?.nameOf(id) ?? id,
+    employees: hr?.employees.filter((e) => e.filingStatus === "Active") ?? [],
+  };
+}
+
+export function SearchInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <div className="relative min-w-0 flex-1 basis-full sm:basis-60">
+      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-700/40" />
+      <Input placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className="pl-9" />
+    </div>
+  );
+}
+
+export function PersonSelect({ value, onChange, people, allLabel, className = "" }: {
+  value: string; onChange: (v: string) => void; people: { id: string; name: string }[]; allLabel?: string; className?: string;
+}) {
+  return (
+    <Select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={className}
+      options={[...(allLabel ? [{ value: "", label: allLabel }] : []), ...people.map((p) => ({ value: p.id, label: p.name }))]}
+    />
+  );
+}
+
+/** Pill filter row (scrolls sideways on phones). */
+export function Pills<T extends string>({ value, onChange, items }: {
+  value: T; onChange: (v: T) => void; items: { id: T; label: string; count?: number }[];
+}) {
+  return (
+    <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+      {items.map((i) => (
+        <button
+          key={i.id}
+          onClick={() => onChange(i.id)}
+          className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${
+            value === i.id ? "bg-navy-900 text-white" : "bg-white text-navy-700/75 ring-1 ring-navy-100 hover:text-navy-900"
+          }`}
+        >
+          {i.label}
+          {i.count !== undefined && (
+            <span className={`tabular rounded-full px-1.5 text-[10px] font-bold ${value === i.id ? "bg-white/20" : "bg-navy-50 text-navy-700"}`}>{i.count}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function downloadCsv(filename: string, header: string[], rows: (string | number | undefined)[][]) {
+  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = [header.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = filename;
+  a.click();
+}
+
+/** Minimal CSV parser (handles quotes and commas inside quotes). */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') q = false;
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+
+export const PHONE_RE = /^03\d{2}-\d{7}$/;
+export const CNIC_RE = /^\d{5}-\d{7}-\d$/;
+
+/** 03001234567 → 0300-1234567 */
+export function formatPhone(v: string) {
+  const d = v.replace(/\D/g, "").slice(0, 11);
+  return d.length > 4 ? `${d.slice(0, 4)}-${d.slice(4)}` : d;
+}
+export function formatCnic(v: string) {
+  const d = v.replace(/\D/g, "").slice(0, 13);
+  return [d.slice(0, 5), d.slice(5, 12), d.slice(12)].filter(Boolean).join("-");
+}
+
+/** WhatsApp click-to-chat link for a Pakistani mobile number. */
+export function waLink(phone: string) {
+  const d = phone.replace(/\D/g, "");
+  return `https://wa.me/92${d.replace(/^0/, "")}`;
+}

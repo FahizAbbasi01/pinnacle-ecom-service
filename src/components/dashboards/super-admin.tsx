@@ -10,13 +10,16 @@ import { dateShort, greeting, pkrShort } from "@/lib/format";
 import { Badge, BarList, Card, Hero, HeroStat, Progress, Stat } from "../ui";
 import { ApprovalList, AttendanceSnapshot, RevenueTrend, TicketList, withSla } from "../widgets";
 import { useHR } from "../hr-store";
+import { useCRM } from "../crm-store";
+import { crmLeads, crmOpenTickets } from "../crm/dashboard-feed";
 import { approvalsFeed, decideFromFeed, todayAttendance } from "../hr/dashboard-feed";
 
 export function SuperAdminDashboard({ now }: { now: Date }) {
   const hr = useHR();
+  const crm = useCRM();
   const finance = getFinance(now);
-  const leads = getLeads(now);
-  const tickets = getOpenTickets(now);
+  const leads = crm ? crmLeads(crm) : getLeads(now);
+  const tickets = crm ? crmOpenTickets(crm) : getOpenTickets(now);
   const attendance = hr ? todayAttendance(hr) : getAttendanceToday(now);
   const projects = getProjects(now);
   const approvals = (hr ? approvalsFeed(hr, now) : getApprovals(now)).filter((a) => a.stage === "pending_l2");
@@ -24,7 +27,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
   const sources: LeadSource[] = ["Social Media", "Website", "Manual", "Other"];
   const converted = leads.filter((l) => l.status === "converted").length;
   const conversion = Math.round((converted / leads.length) * 100);
-  const breached = withSla(tickets, now).filter((t) => t.cd.overdue);
+  const breached = withSla(tickets, now, crm?.sla).filter((t) => t.cd.overdue);
   const collection = Math.round((finance.received / finance.invoiced) * 100);
   const expensePct = Math.round((finance.expenses / finance.expenseLimit) * 100);
   const activeProjects = projects.filter((p) => p.status !== "completed");
@@ -66,7 +69,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
         <Card title="CRM pipeline" action={{ label: "Leads", href: "/crm/leads" }}>
           <div className="mb-4 grid grid-cols-2 gap-3">
             <div>
-              <div className="text-xs text-slate-500">Total leads (30 days)</div>
+              <div className="text-xs text-slate-500">Total leads</div>
               <div className="tabular text-2xl font-semibold">{leads.length}</div>
             </div>
             <div>

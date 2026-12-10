@@ -13,18 +13,21 @@ import { fmtTime } from "@/lib/dates";
 import { OFFICE_POLICY } from "@/lib/policy";
 import { TicketList } from "../widgets";
 import { useHR } from "../hr-store";
+import { useCRM } from "../crm-store";
+import { crmFollowUpsToday, crmOpenTickets, crmVisitorsToday } from "../crm/dashboard-feed";
 import { CheckInCard } from "../hr/attendance-self";
 import { approvalsFeed } from "../hr/dashboard-feed";
 
 export function EmployeeDashboard({ now }: { now: Date }) {
   const me = CURRENT_EMPLOYEE_ID;
   const hr = useHR();
+  const crm = useCRM();
   const myPunch = hr?.punchOf(me, hr.today);
   const [tasks, setTasks] = useState<Task[]>(getTasks(now).filter((t) => t.assigneeId === me));
 
-  const followUps = getFollowUpsToday(now).filter((f) => f.agentId === me);
-  const tickets = getOpenTickets(now).filter((t) => t.assigneeId === me);
-  const visitors = getVisitorsToday(now).filter((v) => v.meetToId === me);
+  const followUps = (crm ? crmFollowUpsToday(crm) : getFollowUpsToday(now)).filter((f) => f.agentId === me);
+  const tickets = (crm ? crmOpenTickets(crm) : getOpenTickets(now)).filter((t) => t.assigneeId === me);
+  const visitors = (crm ? crmVisitorsToday(crm) : getVisitorsToday(now)).filter((v) => v.meetToId === me);
   const projects = getProjects(now).filter((p) => p.officerId === me);
   const requests = (hr ? approvalsFeed(hr, now) : getApprovals(now)).filter((a) => a.requesterId === me).slice(0, 5);
   const notices = getNotices(now);

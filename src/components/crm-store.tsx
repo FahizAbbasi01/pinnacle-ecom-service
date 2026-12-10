@@ -1,0 +1,238 @@
+"use client";
+
+/**
+ * CRM STORE (sample mode)
+ * -----------------------
+ * Clients, leads and follow-ups, complaints/queries, visitors, and call & chat records.
+ * Saved in this browser (localStorage) until the database is connected; each action below
+ * becomes an insert/update call then. Pages only use `useCRM()`.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type {
+  Client, Lead, FollowUpLog, Ticket, TicketNote, Visitor, CallLog, ChatLog, AutoAssign, LeadStatus, TicketStatus,
+} from "@/lib/crm-types";
+import { seedCalls, seedChats, seedClients, seedLeads, seedTickets, seedVisitors, EXTENSIONS } from "@/lib/crm-seed";
+import { SLA, slaDue, type Priority, type SlaRule } from "@/lib/policy";
+import { dt, parseDt, ymd } from "@/lib/dates";
+import { useRole } from "./role-context";
+
+const KEY = "pinnacle.crm.v2";
+
+type State = {
+  clients: Client[];
+  leads: Lead[];
+  followUps: FollowUpLog[];
+  tickets: Ticket[];
+  visitors: Visitor[];
+  calls: CallLog[];
+  chats: ChatLog[];
+  extensions: Record<string, string>;
+  sla: Record<Priority, SlaRule>;
+  autoAssign: AutoAssign;
+  seq: number;
+};
+
+function fresh(now: Date): State {
+  const clients = seedClients(now);
+  const { leads, followUps } = seedLeads(now, clients);
+  return {
+    clients, leads, followUps,
+    tickets: seedTickets(now, clients),
+    visitors: seedVisitors(now),
+    calls: seedCalls(now, leads),
+    chats: seedChats(now, leads),
+    extensions: { ...EXTENSIONS },
+    sla: { very_high: { hours: SLA.very_high.hours }, high: { workingDays: SLA.high.workingDays }, medium: { workingDays: SLA.medium.workingDays }, low: { workingDays: SLA.low.workingDays } },
+    autoAssign: { enabled: false, agentIds: ["E03", "E05", "E07", "E11", "E15", "E21"], nextIndex: 0 },
+    seq: 1,
+  };
+}
+
+type NewLead = Omit<Lead, "id" | "createdAt" | "status" | "agentId"> & { agentId?: string };
+
+type Ctx = State & {
+  today: string;
+  now: Date;
+  nowDt: string;
+  client: (id: string) => Client | undefined;
+  lead: (id: string) => Lead | undefined;
+  ticket: (id: string) => Ticket | undefined;
+  followUpsOf: (leadId: string) => FollowUpLog[];
+  ticketDue: (t: Ticket) => Date;
+  isOverdue: (t: Ticket) => boolean;
+  // clients
+  saveClient: (c: Client) => void;
+  addClient: (c: Omit<Client, "id" | "createdAt" | "archived">) => string;
+  importClients: (rows: Omit<Client, "id" | "createdAt" | "archived">[]) => number;
+  archiveClient: (id: string, archived: boolean) => void;
+  deleteClient: (id: string) => void;
+  mergeClients: (fromId: string, intoId: string) => void;
+  // leads
+  addLead: (l: NewLead, byId: string) => string;
+  updateLead: (id: string, patch: Partial<Lead>) => void;
+  logFollowUp: (leadId: string, f: Omit<FollowUpLog, "id" | "leadId">, status: LeadStatus, nextAt?: string) => void;
+  convertLead: (leadId: string) => string;
+  setAutoAssign: (a: AutoAssign) => void;
+  // tickets
+  addTicket: (t: Omit<Ticket, "id" | "createdAt" | "status" | "notes">) => string;
+  updateTicket: (id: string, patch: Partial<Ticket>) => void;
+  addTicketNote: (id: string, note: Omit<TicketNote, "at">, status?: TicketStatus) => void;
+  setSla: (p: Priority, r: SlaRule) => void;
+  // visitors
+  addVisitor: (v: Omit<Visitor, "id" | "timeIn"> & { timeIn?: string }) => void;
+  checkOutVisitor: (id: string) => void;
+  // calls & chats
+  addCall: (c: Omit<CallLog, "id">) => void;
+  addChat: (c: Omit<ChatLog, "id">) => void;
+  setExtension: (employeeId: string, ext: string) => void;
+  reset: () => void;
+};
+
+const CRMContext = createContext<Ctx | null>(null);
+
+export function CRMProvider({ children }: { children: React.ReactNode }) {
+  const { now } = useRole();
+  const [state, setState] = useState<State | null>(null);
+
+  useEffect(() => {
+    if (!now || state) return;
+    let loaded: State | null = null;
+    try { const raw = localStorage.getItem(KEY); if (raw) loaded = JSON.parse(raw); } catch {}
+    setState(loaded ?? fresh(now));
+  }, [now, state]);
+
+  useEffect(() => {
+    if (!state) return;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  }, [state]);
+
+  const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
+
+  const value = useMemo<Ctx | null>(() => {
+    if (!state || !now) return null;
+    const s = state;
+    const nowDt = dt(now);
+    const nextId = (prefix: string, list: { id: string }[], start: number) => {
+      const nums = list.map((x) => Number(x.id.replace(/\D/g, ""))).filter((n) => !isNaN(n));
+      return `${prefix}${Math.max(start, ...nums) + 1}`;
+    };
+    const ticketDue = (t: Ticket) => slaDue(parseDt(t.createdAt), t.priority, s.sla);
+
+    return {
+      ...s,
+      today: ymd(now),
+      now,
+      nowDt,
+      client: (id) => s.clients.find((c) => c.id === id),
+      lead: (id) => s.leads.find((l) => l.id === id),
+      ticket: (id) => s.tickets.find((t) => t.id === id),
+      followUpsOf: (leadId) => s.followUps.filter((f) => f.leadId === leadId).sort((a, b) => a.at.localeCompare(b.at)),
+      ticketDue,
+      isOverdue: (t) => (t.status === "open" || t.status === "in_progress") && ticketDue(t) < now,
+
+      saveClient: (c) => update((st) => ({ ...st, clients: st.clients.map((x) => (x.id === c.id ? c : x)) })),
+      addClient: (c) => {
+        const id = nextId("C", s.clients, 100);
+        update((st) => ({ ...st, clients: [{ ...c, id, createdAt: dt(new Date()), archived: false }, ...st.clients] }));
+        return id;
+      },
+      importClients: (rows) => {
+        let n = Math.max(100, ...s.clients.map((c) => Number(c.id.slice(1)) || 0));
+        const added = rows.map((r) => ({ ...r, id: `C${++n}`, createdAt: dt(new Date()), archived: false }));
+        update((st) => ({ ...st, clients: [...added, ...st.clients] }));
+        return added.length;
+      },
+      archiveClient: (id, archived) => update((st) => ({ ...st, clients: st.clients.map((c) => (c.id === id ? { ...c, archived } : c)) })),
+      deleteClient: (id) => update((st) => ({
+        ...st,
+        clients: st.clients.filter((c) => c.id !== id),
+        leads: st.leads.map((l) => (l.clientId === id ? { ...l, clientId: undefined } : l)),
+        tickets: st.tickets.map((t) => (t.clientId === id ? { ...t, clientId: undefined } : t)),
+      })),
+      mergeClients: (fromId, intoId) => update((st) => ({
+        ...st,
+        clients: st.clients.filter((c) => c.id !== fromId),
+        leads: st.leads.map((l) => (l.clientId === fromId ? { ...l, clientId: intoId } : l)),
+        tickets: st.tickets.map((t) => (t.clientId === fromId ? { ...t, clientId: intoId } : t)),
+      })),
+
+      addLead: (l, byId) => {
+        const id = nextId("L", s.leads, 1000);
+        let agentId = l.agentId || byId;
+        let auto = s.autoAssign;
+        if (!l.agentId && s.autoAssign.enabled && s.autoAssign.agentIds.length) {
+          agentId = s.autoAssign.agentIds[s.autoAssign.nextIndex % s.autoAssign.agentIds.length];
+          auto = { ...auto, nextIndex: (auto.nextIndex + 1) % auto.agentIds.length };
+        }
+        update((st) => ({ ...st, autoAssign: auto, leads: [{ ...l, id, agentId, status: "new", createdAt: dt(new Date()) }, ...st.leads] }));
+        return id;
+      },
+      updateLead: (id, patch) => update((st) => ({ ...st, leads: st.leads.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
+      logFollowUp: (leadId, f, status, nextAt) => update((st) => ({
+        ...st,
+        followUps: [...st.followUps, { ...f, id: `F${leadId}-${st.seq}`, leadId }],
+        leads: st.leads.map((l) => (l.id === leadId ? { ...l, status, nextFollowUpAt: status === "converted" || status === "lost" ? undefined : nextAt } : l)),
+        seq: st.seq + 1,
+      })),
+      convertLead: (leadId) => {
+        const l = s.leads.find((x) => x.id === leadId);
+        if (!l) return "";
+        if (l.clientId) return l.clientId;
+        const existing = s.clients.find((c) => c.businessName.toLowerCase() === l.businessName.toLowerCase() && l.businessName);
+        const id = existing?.id ?? nextId("C", s.clients, 100);
+        update((st) => ({
+          ...st,
+          clients: existing ? st.clients : [{
+            id, name: l.clientName, phone: l.phone, whatsapp: l.phone, cnic: "", city: l.city, address: "",
+            businessName: l.businessName, businessPhone: "", businessAddress: "", createdAt: dt(new Date()), archived: false,
+          }, ...st.clients],
+          leads: st.leads.map((x) => (x.id === leadId ? { ...x, status: "converted", clientId: id, nextFollowUpAt: undefined } : x)),
+        }));
+        return id;
+      },
+      setAutoAssign: (a) => update((st) => ({ ...st, autoAssign: a })),
+
+      addTicket: (t) => {
+        const id = `T-${Math.max(2000, ...s.tickets.map((x) => Number(x.id.slice(2)) || 0)) + 1}`;
+        update((st) => ({ ...st, tickets: [{ ...t, id, createdAt: dt(new Date()), status: "open", notes: [] }, ...st.tickets] }));
+        return id;
+      },
+      updateTicket: (id, patch) => update((st) => ({
+        ...st,
+        tickets: st.tickets.map((t) => (t.id === id ? {
+          ...t, ...patch,
+          resolvedAt: patch.status === "resolved" || patch.status === "closed" ? t.resolvedAt ?? dt(new Date()) : patch.status ? undefined : t.resolvedAt,
+        } : t)),
+      })),
+      addTicketNote: (id, note, status) => update((st) => ({
+        ...st,
+        tickets: st.tickets.map((t) => (t.id === id ? {
+          ...t,
+          notes: [...t.notes, { ...note, at: dt(new Date()) }],
+          status: status ?? t.status,
+          resolvedAt: status === "resolved" || status === "closed" ? t.resolvedAt ?? dt(new Date()) : t.resolvedAt,
+        } : t)),
+      })),
+      setSla: (p, r) => update((st) => ({ ...st, sla: { ...st.sla, [p]: r } })),
+
+      addVisitor: (v) => update((st) => ({
+        ...st, visitors: [{ ...v, id: nextId("V-", st.visitors, 300), timeIn: v.timeIn ?? dt(new Date()) }, ...st.visitors],
+      })),
+      checkOutVisitor: (id) => update((st) => ({ ...st, visitors: st.visitors.map((v) => (v.id === id ? { ...v, timeOut: dt(new Date()) } : v)) })),
+
+      addCall: (c) => update((st) => ({ ...st, calls: [{ ...c, id: nextId("CL-", st.calls, 5000) }, ...st.calls] })),
+      addChat: (c) => update((st) => ({ ...st, chats: [{ ...c, id: nextId("CH-", st.chats, 7000) }, ...st.chats] })),
+      setExtension: (employeeId, ext) => update((st) => ({ ...st, extensions: { ...st.extensions, [employeeId]: ext } })),
+      reset: () => {
+        try { localStorage.removeItem(KEY); } catch {}
+        setState(fresh(new Date()));
+      },
+    };
+  }, [state, now, update]);
+
+  return <CRMContext.Provider value={value}>{children}</CRMContext.Provider>;
+}
+
+export function useCRM(): Ctx | null {
+  return useContext(CRMContext);
+}

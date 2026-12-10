@@ -8,31 +8,36 @@ import {
 
 export type Role = "superadmin" | "admin" | "employee";
 
-export const ROLES: { id: Role; label: string; short: string; person: string }[] = [
-  { id: "superadmin", label: "Super Admin", short: "Super", person: "Imran Qureshi" },
-  { id: "admin", label: "Admin", short: "Admin", person: "Sana Malik" },
-  { id: "employee", label: "Employee", short: "Staff", person: "Bilal Ahmed" },
+export const ROLES: { id: Role; label: string; short: string; person: string; employeeId: string }[] = [
+  { id: "superadmin", label: "Super Admin", short: "Super", person: "Imran Qureshi", employeeId: "E01" },
+  { id: "admin", label: "Admin", short: "Admin", person: "Sana Malik", employeeId: "E02" },
+  { id: "employee", label: "Employee", short: "Staff", person: "Bilal Ahmed", employeeId: "E07" },
 ];
+
+/** The signed-in person's employee id ("Agent: Auto" on CRM records). */
+export function actorId(role: Role): string {
+  return ROLES.find((r) => r.id === role)!.employeeId;
+}
 
 /** Bottom tab bar on phones: the four most-used pages per role, plus "More". */
 export const MOBILE_TABS: Record<Role, { slug: string; label: string }[]> = {
   superadmin: [
     { slug: "dashboard", label: "Home" },
-    { slug: "hrm/approvals", label: "Approvals" },
+    { slug: "crm/leads", label: "Leads" },
+    { slug: "crm/complaints", label: "Tickets" },
     { slug: "hrm/attendance", label: "Attendance" },
-    { slug: "hrm/employees", label: "Staff" },
   ],
   admin: [
     { slug: "dashboard", label: "Home" },
-    { slug: "hrm/attendance", label: "Attendance" },
     { slug: "crm/leads", label: "Leads" },
-    { slug: "hrm/employees", label: "Staff" },
+    { slug: "crm/complaints", label: "Tickets" },
+    { slug: "hrm/attendance", label: "Attendance" },
   ],
   employee: [
     { slug: "dashboard", label: "Home" },
+    { slug: "crm/leads", label: "Leads" },
+    { slug: "crm/complaints", label: "Tickets" },
     { slug: "hrm/attendance", label: "Attendance" },
-    { slug: "hrm/tasks", label: "Tasks" },
-    { slug: "hrm/employees", label: "Profile" },
   ],
 };
 

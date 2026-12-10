@@ -30,8 +30,10 @@ function isWorkingDay(d: Date) {
 }
 
 /** Due date for a ticket, using the upper bound of each SLA range and skipping Sundays. */
-export function slaDue(created: Date, priority: Priority): Date {
-  const rule = SLA[priority];
+export type SlaRule = { hours?: number; workingDays?: number };
+
+export function slaDue(created: Date, priority: Priority, rules: Record<Priority, SlaRule> = SLA): Date {
+  const rule = rules[priority];
   if (rule.hours) return new Date(created.getTime() + rule.hours * 3600_000);
   const due = new Date(created);
   let left = rule.workingDays ?? 0;

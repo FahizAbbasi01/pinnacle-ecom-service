@@ -5,6 +5,7 @@ Web-based office software for **Pinnacle Ecom Services SMC Pvt. Ltd**.
 Built so far:
 - **Phase 1 (UI):** three dashboards (Super Admin, Admin, Employee) and a role-based sidebar
 - **Phase 2 – HRM core:** employee profiles with documents, and attendance with leaves, corrections and holidays
+- **Phase 3 – CRM core:** clients, leads with follow-ups, complaints & queries with SLA, visitor register, calls & chats
 
 Other modules show a placeholder page that describes what each role will do there. Everything runs on
 **sample data** saved in your browser; the database and login are connected in a later step.
@@ -78,6 +79,35 @@ Business rules from the requirements are in `src/lib/policy.ts`:
 
 The dashboards now read today's attendance and the leave/correction approvals from the same data.
 
+## Phase 3 – CRM core
+
+**Client Profiles** (`/crm/clients`) – all fields from the requirements (customer name, contact, WhatsApp, CNIC, city,
+address, business name/contact/address) with format checks. Each client page shows its full history: leads,
+tickets, calls and chats, with one-tap Call and WhatsApp. Super Admin can archive, merge duplicates, delete, and
+import / export Excel-compatible CSV (template included). Admin can add and edit but not delete.
+Employees see only clients linked to their leads, tickets or projects, without CNIC.
+
+**Leads** (`/crm/leads`) – source (Manual, Website, Social Media, Other), service of interest and agent.
+Pipeline tabs (New → Contacted → Follow-up → Converted / Lost) and a "Due today" list. Each lead has a contact
+timeline – 1st contact, 2nd contact, then Follow-up #1, #2… – each with date/time, channel (Call/Chat), client
+response and Agent (filled in automatically). Logging a contact sets the next follow-up reminder. Converting a
+lead creates the client profile. Super Admin reassigns leads and can switch on round-robin auto-assignment.
+
+**Complaints & Queries** (`/crm/complaints`) – Complain / Query / Request with priority and a live SLA timer
+(Very High 2 hours, High 2, Medium 4, Low 7 working days – Super Admin can change these). Past-SLA alert,
+"due within 2 hours" list, activity notes, status changes, reassignment and direct close by management.
+Employees see and update only their own tickets.
+
+**Visitor Register** (`/crm/visitors`) – Visitor IN with name, contact, CNIC, purpose and who they meet;
+time IN is automatic and OUT is one tap. Any day can be viewed; Super Admin can search and export.
+Employees see visitors who came to meet them (Reception staff can log).
+
+**Call & Chat Records** (`/crm/calls-chats`) – calls (incoming/outgoing, extension, purpose, description) and
+chats (WhatsApp, web chat, email). The agent and extension are filled in automatically. Super Admin assigns
+extension numbers and exports. Employees see and add their own.
+
+The dashboards now read follow-ups, tickets, visitors and lead numbers from the same CRM data.
+
 ## Project structure
 
 ```
@@ -100,6 +130,10 @@ src/
     dates.ts               date/time helpers
   components/hr-store.tsx  HR data + actions (add employee, check in, approve leave…), saved in the browser
   components/hr/           employee form, profile, documents, attendance screens
+  components/crm-store.tsx CRM data + actions (leads, follow-ups, tickets, visitors, calls, chats), saved in the browser
+  components/crm/          shared CRM pieces: SLA timer, client form, filters, role scoping
+  lib/crm-types.ts         CRM record shapes;  lib/crm-seed.ts – SAMPLE CRM DATA
+  app/crm/                 clients, leads, complaints, visitors, calls-chats
   app/hrm/employees/       list, new, [id]
   app/hrm/attendance/      attendance page
 ```
@@ -110,4 +144,4 @@ src/
    with database queries. See `docs/DATA-LAYER.md`.
 2. **Login** – replace `role-context.tsx` so the role comes from the signed-in user, and remove the
    "Preview as" switch.
-3. **Modules** – build CRM core (Phase 3) in place of the placeholders.
+3. **Modules** – Phase 4 (billing: invoices, quotations, service charges, vouchers, recoveries) next.

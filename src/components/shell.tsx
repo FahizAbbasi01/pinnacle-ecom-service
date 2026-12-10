@@ -8,6 +8,7 @@ import { MOBILE_TABS, ROLES, findNavItem, navForRole, type Role } from "@/lib/ro
 import { initials } from "@/lib/format";
 import { useRole } from "./role-context";
 import { useHR } from "./hr-store";
+import { useCRM } from "./crm-store";
 
 function isActive(pathname: string, slug: string) {
   const href = "/" + slug;
@@ -54,6 +55,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const person = ROLES.find((r) => r.id === role)!;
   const groups = navForRole(role);
   const hr = useHR();
+  const crm = useCRM();
 
   useEffect(() => setMore(false), [pathname]);
 
@@ -86,7 +88,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const resetLink = (
     <button
-      onClick={() => { if (confirm("Reset all sample data? Your changes in this browser will be lost.")) hr?.resetSample(); }}
+      onClick={() => { if (confirm("Reset all sample data? Your changes in this browser will be lost.")) { hr?.resetSample(); crm?.reset(); } }}
       className="text-[11px] text-white/35 hover:text-white/70"
     >
       Sample data · Reset

@@ -4,7 +4,9 @@ import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useHR } from "./hr-store";
 import type { AttendanceRecord, ApprovalRequest, Ticket, FinanceSummary } from "@/lib/types";
-import { SLA, slaDue } from "@/lib/policy";
+import { SLA, slaDue, type Priority, type SlaRule } from "@/lib/policy";
+import Link from "next/link";
+import { useCRM } from "./crm-store";
 import { countdown, pkr, pkrShort, time } from "@/lib/format";
 import { employeeName } from "@/lib/data";
 
@@ -73,10 +75,10 @@ export function NotInOfficeList({ records }: { records: AttendanceRecord[] }) {
 
 const PRIORITY_COLOR = { very_high: "red", high: "amber", medium: "blue", low: "gray" } as const;
 
-export function withSla(tickets: Ticket[], now: Date) {
+export function withSla(tickets: Ticket[], now: Date, rules?: Record<Priority, SlaRule>) {
   return tickets
     .map((t) => {
-      const due = slaDue(t.createdAt, t.priority);
+      const due = slaDue(t.createdAt, t.priority, rules);
       return { ...t, due, cd: countdown(due, now) };
     })
     .sort((a, b) => a.due.getTime() - b.due.getTime());
@@ -85,12 +87,15 @@ export function withSla(tickets: Ticket[], now: Date) {
 export function TicketList({ tickets, now, showAssignee = true, limit }: {
   tickets: Ticket[]; now: Date; showAssignee?: boolean; limit?: number;
 }) {
-  const rows = withSla(tickets, now).slice(0, limit);
+  const crm = useCRM();
+  const nameOf = useNameOf();
+  const rows = withSla(tickets, now, crm?.sla).slice(0, limit);
   if (!rows.length) return <Empty>No open tickets</Empty>;
   return (
     <ul className="divide-y divide-navy-50">
       {rows.map((t) => (
-        <li key={t.id} className="flex items-start gap-3 py-2.5">
+        <li key={t.id}>
+          <Link href={`/crm/complaints/${t.id}`} className="flex items-start gap-3 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-medium text-slate-400">{t.id}</span>
@@ -100,13 +105,14 @@ export function TicketList({ tickets, now, showAssignee = true, limit }: {
             <div className="mt-1 truncate text-[13px] font-medium text-navy-800">{t.subject}</div>
             <div className="text-xs text-slate-500">
               {t.customerName}
-              {showAssignee && <> · {employeeName(t.assigneeId)}</>}
+              {showAssignee && <> · {nameOf(t.assigneeId)}</>}
             </div>
           </div>
           <div className={`tabular shrink-0 text-right text-xs font-medium ${t.cd.overdue ? "text-rose-600" : "text-slate-600"}`}>
             {t.cd.overdue && <AlertTriangle size={12} className="mb-0.5 mr-1 inline" />}
             {t.cd.text}
           </div>
+          </Link>
         </li>
       ))}
     </ul>

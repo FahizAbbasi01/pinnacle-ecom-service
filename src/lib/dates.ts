@@ -64,3 +64,25 @@ export function age(dob: string, now: Date): number {
   if (now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) a--;
   return a;
 }
+
+/** Date → "YYYY-MM-DDTHH:MM" (local). */
+export function dt(d: Date): string {
+  return `${ymd(d)}T${hm(d)}`;
+}
+
+/** "YYYY-MM-DDTHH:MM" → Date (local). */
+export function parseDt(s: string): Date {
+  const [date, time = "00:00"] = s.split("T");
+  const d = parseYmd(date);
+  const [h, m] = time.split(":").map(Number);
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+
+/** "10 Dec, 2:30 pm" – drops the date when it is today. */
+export function fmtDt(s: string, today?: string): string {
+  const [date, time] = s.split("T");
+  const t = fmtTime(time?.slice(0, 5));
+  if (today && date === today) return `Today, ${t}`;
+  return `${fmtDate(date, { day: "numeric", month: "short" })}, ${t}`;
+}
