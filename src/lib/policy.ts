@@ -1,7 +1,10 @@
 /**
- * Office policy and SLA rules from the requirements document.
- * Later these come from the Super Admin "Office Policy" settings in the database.
+ * Office policy and SLA rules.
+ * OFFICE_POLICY holds the values in use right now; the Office Policy page (Super Admin) changes them
+ * through applyPolicy(), so every screen follows the office's own rules.
  */
+import type { Policy } from "./office-types";
+
 export const OFFICE_POLICY = {
   shiftStart: { h: 9, m: 0 },
   shiftEnd: { h: 17, m: 30 },
@@ -15,6 +18,18 @@ export const OFFICE_POLICY = {
    */
   leaveEntitlement: { Casual: 10, Sick: 8, Annual: 14 } as Record<"Casual" | "Sick" | "Annual", number>,
 };
+
+/** Copies the saved Office Policy into OFFICE_POLICY. */
+export function applyPolicy(p: Policy) {
+  const [sh, sm] = p.shiftStart.split(":").map(Number);
+  const [eh, em] = p.shiftEnd.split(":").map(Number);
+  OFFICE_POLICY.shiftStart = { h: sh, m: sm };
+  OFFICE_POLICY.shiftEnd = { h: eh, m: em };
+  OFFICE_POLICY.graceMinutes = p.graceMinutes;
+  OFFICE_POLICY.weeklyOff = [0, 1, 2, 3, 4, 5, 6].filter((d) => !p.workingDays.includes(d));
+  OFFICE_POLICY.payrollDay = p.payrollDay;
+  OFFICE_POLICY.leaveEntitlement = { Casual: p.leave.Casual, Sick: p.leave.Sick, Annual: p.leave.Annual };
+}
 
 export type Priority = "very_high" | "high" | "medium" | "low";
 
@@ -54,4 +69,13 @@ export function nextPayrollDate(from: Date): Date {
   const d = new Date(from.getFullYear(), from.getMonth(), OFFICE_POLICY.payrollDay);
   if (from.getDate() > OFFICE_POLICY.payrollDay) d.setMonth(d.getMonth() + 1);
   return d;
+}
+
+/** "9:00 AM – 5:30 PM, Mon–Sat" from the current Office Policy. */
+export function shiftText(): string {
+  const t = ({ h, m }: { h: number; m: number }) => `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const work = [1, 2, 3, 4, 5, 6, 0].filter((d) => !OFFICE_POLICY.weeklyOff.includes(d));
+  const days = work.length ? `${names[work[0]]}–${names[work[work.length - 1]]}` : "";
+  return `${t(OFFICE_POLICY.shiftStart)} – ${t(OFFICE_POLICY.shiftEnd)}${days ? `, ${days}` : ""}`;
 }

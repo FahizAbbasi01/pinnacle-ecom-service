@@ -4,14 +4,19 @@ import { QuickActions } from "../quick-actions";
 import { useState } from "react";
 import { Phone, MessageCircle, Megaphone, CheckCircle2, UserPlus } from "lucide-react";
 import {
-  CURRENT_EMPLOYEE_ID, getApprovals, getFollowUpsToday, getNotices,
+  getApprovals, getFollowUpsToday,
   getOpenTickets, getTasks, getVisitorsToday, getProjects,
 } from "@/lib/data";
 import type { Task } from "@/lib/types";
 import { countdown, dateShort, greeting, time } from "@/lib/format";
 import { Badge, Card, Empty, Hero, HeroStat, Progress } from "../ui";
-import { fmtTime } from "@/lib/dates";
-import { OFFICE_POLICY } from "@/lib/policy";
+import { fmtDt, fmtTime } from "@/lib/dates";
+import Link from "next/link";
+import { OFFICE_POLICY, shiftText } from "@/lib/policy";
+import { useRole } from "../role-context";
+import { useOffice } from "../office-store";
+import { ApprovalList } from "../widgets";
+import { decideFromFeed } from "../hr/dashboard-feed";
 import { TicketList } from "../widgets";
 import { useHR } from "../hr-store";
 import { useCRM } from "../crm-store";
@@ -20,8 +25,12 @@ import { CheckInCard } from "../hr/attendance-self";
 import { approvalsFeed } from "../hr/dashboard-feed";
 
 export function EmployeeDashboard({ now }: { now: Date }) {
-  const me = CURRENT_EMPLOYEE_ID;
+  const r = useRole();
+  const me = r.me;
   const hr = useHR();
+  const office = useOffice();
+  const who = { id: me, panel: r.role, canApprove: r.canApprove };
+  const first = (hr?.nameOf(me) ?? "").split(" ")[0];
   const crm = useCRM();
   const myPunch = hr?.punchOf(me, hr.today);
   const [tasks, setTasks] = useState<Task[]>(getTasks(now).filter((t) => t.assigneeId === me));
@@ -30,8 +39,10 @@ export function EmployeeDashboard({ now }: { now: Date }) {
   const tickets = (crm ? crmOpenTickets(crm) : getOpenTickets(now)).filter((t) => t.assigneeId === me);
   const visitors = (crm ? crmVisitorsToday(crm) : getVisitorsToday(now)).filter((v) => v.meetToId === me);
   const projects = getProjects(now).filter((p) => p.officerId === me);
-  const requests = (hr ? approvalsFeed(hr, now) : getApprovals(now)).filter((a) => a.requesterId === me).slice(0, 5);
-  const notices = getNotices(now);
+  const feed = hr ? approvalsFeed(hr, now, who) : getApprovals(now);
+  const requests = feed.filter((a) => a.requesterId === me).slice(0, 5);
+  const toApprove = feed.filter((a) => a.mine);
+  const notices = (office?.notifications ?? []).filter((n) => n.to === me).slice(0, 5);
 
 
   const cycle = (id: string) =>
@@ -44,13 +55,16 @@ export function EmployeeDashboard({ now }: { now: Date }) {
     );
 
   const statusBadge = { pending: ["gray", "Pending"], in_progress: ["blue", "In progress"], completed: ["green", "Completed"] } as const;
-  const stageBadge = { pending_l1: ["amber", "Pending"], pending_l2: ["amber", "With Super Admin"], approved: ["green", "Approved"], rejected: ["red", "Rejected"] } as const;
+  const stageBadge = {
+    pending_l1: ["amber", "Pending"], pending_l2: ["amber", "With Super Admin"], pending_sup: ["amber", "With Supervisor"],
+    pending_admin: ["amber", "With Admin"], pending_sa: ["amber", "With Super Admin"], approved: ["green", "Approved"], rejected: ["red", "Rejected"],
+  } as const;
 
   return (
     <>
-      <Hero title={`${greeting(now)}, Bilal`} subtitle={`My day · ${now.toLocaleDateString("en-PK", { weekday: "long", day: "numeric", month: "long" })}`}>
+      <Hero title={`${greeting(now)}, ${first}`} subtitle={`My day · ${now.toLocaleDateString("en-PK", { weekday: "long", day: "numeric", month: "long" })}`}>
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
-          <HeroStat label="Checked in" value={myPunch?.checkIn ? fmtTime(myPunch.checkIn) : "Not yet"} hint={myPunch?.checkOut ? `Out ${fmtTime(myPunch.checkOut)}` : "Shift 9:00 – 5:30"} />
+          <HeroStat label="Checked in" value={myPunch?.checkIn ? fmtTime(myPunch.checkIn) : "Not yet"} hint={myPunch?.checkOut ? `Out ${fmtTime(myPunch.checkOut)}` : `Shift ${shiftText().split(",")[0]}`} />
           <HeroStat label="Open tasks" value={String(tasks.filter((t) => t.status !== "completed").length)} hint={`${tasks.filter((t) => t.status !== "completed" && t.dueAt < now).length} overdue`} />
           <HeroStat label="Follow-ups today" value={String(followUps.filter((f) => !f.done).length)} hint={`${followUps.filter((f) => f.done).length} done`} />
           <HeroStat label="Casual leave left" value={hr ? String(OFFICE_POLICY.leaveEntitlement.Casual - hr.leaveUsed(me, "Casual", now.getFullYear())) : "—"} hint={`of ${OFFICE_POLICY.leaveEntitlement.Casual} days`} />
@@ -58,6 +72,12 @@ export function EmployeeDashboard({ now }: { now: Date }) {
       </Hero>
 
       <QuickActions />
+
+      {toApprove.length > 0 && (
+        <Card title={`Waiting for your approval (${toApprove.length})`} className="mb-4" action={{ label: "All requests", href: "/hrm/attendance?tab=leaves" }}>
+          <ApprovalList items={toApprove} actionLabel="Approve" onDecide={(id, d) => !!hr && decideFromFeed(hr, id, d, me)} />
+        </Card>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-3">
         {/* Check in / out */}
@@ -118,19 +138,23 @@ export function EmployeeDashboard({ now }: { now: Date }) {
         </Card>
 
         <Card title="Notifications">
+          {notices.length === 0 ? <Empty>No notifications yet</Empty> : (
           <ul className="space-y-3">
             {notices.map((n) => (
-              <li key={n.id} className="flex gap-3 text-[13px]">
-                <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500">
-                  {n.kind === "announcement" ? <Megaphone size={13} /> : n.kind === "approval" ? <CheckCircle2 size={13} /> : <UserPlus size={13} />}
-                </div>
-                <div>
-                  <div className="text-navy-800">{n.text}</div>
-                  <div className="text-xs text-slate-400">{dateShort(n.at)} · {time(n.at)}</div>
-                </div>
+              <li key={n.id}>
+                <Link href={n.href} className="flex gap-3 text-[13px]">
+                  <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500">
+                    {n.kind === "visitor" ? <Megaphone size={13} /> : n.kind === "leave" || n.kind === "correction" ? <CheckCircle2 size={13} /> : <UserPlus size={13} />}
+                  </div>
+                  <div>
+                    <div className="text-navy-800">{n.text}</div>
+                    <div className="text-xs text-slate-400">{fmtDt(n.at, hr?.today)}</div>
+                  </div>
+                </Link>
               </li>
             ))}
           </ul>
+          )}
         </Card>
       </div>
 

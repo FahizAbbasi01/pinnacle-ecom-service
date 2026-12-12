@@ -76,7 +76,10 @@ export interface ApprovalRequest {
   amount?: number;
   submittedAt: Date;
   /** pending_l1 = waiting for Admin, pending_l2 = forwarded to Super Admin */
-  stage: "pending_l1" | "pending_l2" | "approved" | "rejected";
+  /** pending_l1 / pending_l2 = sample approvals (expenses, discounts…) for Admin / Super Admin; the rest follow the HR approval chain. */
+  stage: "pending_l1" | "pending_l2" | "pending_sup" | "pending_admin" | "pending_sa" | "approved" | "rejected";
+  /** True when the person looking at the list is the one who must decide now. */
+  mine?: boolean;
 }
 
 export interface Task {

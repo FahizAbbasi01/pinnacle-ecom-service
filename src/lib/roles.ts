@@ -261,17 +261,33 @@ export const NAV: NavGroup[] = [
       },
       {
         slug: "settings/policy", icon: Settings, phase: 1,
-        labels: { superadmin: "Office Policy & Audit" },
+        labels: { superadmin: "Office Policy" },
         summary: { superadmin: "Office timings, grace time, late fines, payroll date, audit logs and backups." },
       },
     ],
   },
 ];
 
-export function navForRole(role: Role): NavGroup[] {
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.labels[role]) })).filter(
-    (g) => g.items.length > 0,
-  );
+/** Menu for one person: only modules they may open, with "My …" names when they see only their own records. */
+export type MenuItem = NavItem & { label: string };
+export function navFor(role: Role, perm: (slug: string) => { level: number; scope: string }): { title: string; items: MenuItem[] }[] {
+  return NAV.map((g) => ({
+    ...g,
+    items: g.items
+      .filter((i) => i.slug === "dashboard" || perm(i.slug).level > 0)
+      .map((i) => {
+        const own = perm(i.slug).scope === "own";
+        const label = (own ? i.labels.employee : role === "superadmin" ? i.labels.superadmin : i.labels.admin ?? i.labels.superadmin) ?? i.labels.employee ?? i.slug;
+        return { ...i, label };
+      }),
+  })).filter((g) => g.items.length > 0);
+}
+
+/** Display name of a menu item for one person. */
+export function navLabel(slug: string, role: Role, own: boolean): string {
+  const i = findNavItem(slug);
+  if (!i) return "";
+  return (own ? i.labels.employee : role === "superadmin" ? i.labels.superadmin : i.labels.admin ?? i.labels.superadmin) ?? i.labels.employee ?? slug;
 }
 
 export function findNavItem(slug: string): NavItem | undefined {

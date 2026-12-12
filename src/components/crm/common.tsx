@@ -4,23 +4,42 @@ import { Search } from "lucide-react";
 import { useRole } from "../role-context";
 import { useHR } from "../hr-store";
 import { useCRM } from "../crm-store";
-import { actorId, ROLES } from "@/lib/roles";
 import { Input, Select } from "../forms";
 
 export type CRM = NonNullable<ReturnType<typeof useCRM>>;
 
-/** Who is using the app right now: role, employee id ("Agent: Auto") and a name lookup. */
+/**
+ * Who is using the app right now and what they may do.
+ * `can(slug, level)` – 1 view, 2 add & edit, 3 full control.
+ * `inScope(slug, ownerIds)` – is a record (owned by these employees) inside this person's "own / department / everyone" range?
+ */
 export function useActor() {
-  const { role } = useRole();
+  const r = useRole();
   const hr = useHR();
-  const me = actorId(role);
+  const me = r.me;
+  const myDept = hr?.employee(me)?.department;
+  const deptOf = (id: string) => hr?.employee(id)?.department;
+  const inScope = (slug: string, owners: (string | undefined)[]) => {
+    const p = r.perm(slug);
+    if (p.level < 1) return false;
+    if (p.scope === "all") return true;
+    if (p.scope === "own") return owners.includes(me);
+    return owners.some((o) => !!o && (o === me || (!!myDept && deptOf(o) === myDept)));
+  };
   return {
-    role,
+    role: r.role,
     me,
-    myName: ROLES.find((r) => r.id === role)!.person,
-    isSA: role === "superadmin",
-    isAdmin: role === "admin",
-    isStaff: role === "employee",
+    myName: hr?.nameOf(me) ?? "",
+    myDept,
+    can: r.can,
+    perm: r.perm,
+    scope: (slug: string) => r.perm(slug).scope,
+    inScope,
+    seesSalary: r.seesSalary,
+    canApprove: r.canApprove,
+    /** The real Super Admin panel (owner). */
+    isSA: r.role === "superadmin",
+    isAdmin: r.role === "admin",
     nameOf: (id: string) => hr?.nameOf(id) ?? id,
     employees: hr?.employees.filter((e) => e.filingStatus === "Active") ?? [],
   };
@@ -57,6 +76,7 @@ export function Pills<T extends string>({ value, onChange, items }: {
       {items.map((i) => (
         <button
           key={i.id}
+          data-keep
           onClick={() => onChange(i.id)}
           className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${
             value === i.id ? "bg-navy-900 text-white" : "bg-white text-navy-700/75 ring-1 ring-navy-100 hover:text-navy-900"

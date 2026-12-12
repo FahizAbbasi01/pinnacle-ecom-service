@@ -12,7 +12,9 @@ import { OFFICE_POLICY } from "@/lib/policy";
 import { pkr } from "@/lib/format";
 import { Badge, Card } from "../ui";
 import { Button, Field, Input, Loading, Modal, Select } from "../forms";
-import { Avatar, StageBadge, actorName } from "./common";
+import { Avatar, StageBadge } from "./common";
+import { useActor } from "../crm/common";
+import { useOffice } from "../office-store";
 import { DocumentsEditor } from "./documents";
 import { EmployeeForm } from "./employee-form";
 
@@ -28,7 +30,9 @@ function Row({ label, value }: { label: string; value?: React.ReactNode }) {
 const CHANGE_FIELDS: ProfileChangeRequest["field"][] = ["Contact #", "WhatsApp #", "Email", "Present Address", "Emergency Contact"];
 
 export function EmployeeDetail({ id, self = false }: { id: string; self?: boolean }) {
-  const { role, now } = useRole();
+  const { role, now, me, isOwner, accounts } = useRole();
+  const { can, inScope, seesSalary } = useActor();
+  const office = useOffice();
   const hr = useHR();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -43,8 +47,10 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
     return <Card><div className="py-10 text-center text-sm text-slate-500">Employee not found. <Link href="/hrm/employees" className="text-brand-600">Back to list</Link></div></Card>;
   }
 
-  const isSA = role === "superadmin";
-  const canEdit = role !== "employee";
+  const canEdit = can("hrm/employees", 2) && inScope("hrm/employees", [e.id]) && !self;
+  const isFull = can("hrm/employees", 3);
+  const showMoney = seesSalary || e.id === me;
+  const account = accounts[e.id];
 
   if (editing) {
     return (
@@ -87,7 +93,7 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
         <div className="flex gap-2">
           {self && <Button variant="secondary" onClick={() => setChangeOpen(true)}><Send size={14} /> Request a change</Button>}
           {canEdit && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil size={14} /> Edit</Button>}
-          {isSA && <Button variant="secondary" className="!text-rose-600" onClick={() => setConfirmDelete(true)}><Trash2 size={14} /> Delete</Button>}
+          {isFull && isOwner && <Button variant="secondary" className="!text-rose-600" onClick={() => setConfirmDelete(true)}><Trash2 size={14} /> Delete</Button>}
         </div>
       </div>
 
@@ -110,10 +116,12 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
             <Row label="Permanent address" value={e.permanentAddress} />
             <Row label="City" value={e.city} />
             <Row label="Emergency contact" value={e.emergencyContact} />
+            <Row label="Reports to" value={e.supervisorId ? hr.nameOf(e.supervisorId) : "— (leave goes to Admin)"} />
+            {account && <Row label="Login" value={<span>{account.userId}{account.suspended && <> · <Badge color="red">Suspended</Badge></>}</span>} />}
           </dl>
         </Card>
 
-        <Card title="Bank & salary">
+        {showMoney ? <Card title="Bank & salary">
           <dl>
             <Row label="Bank" value={e.bankName} />
             <Row label="Account #" value={e.accountNo} />
@@ -125,8 +133,8 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="tabular whitespace-nowrap font-medium">{pkr(e.basicSalary)}</span>
                   {e.salaryLocked ? <Badge><Lock size={10} className="mr-1" />Locked</Badge> : <Badge color="amber">Not locked</Badge>}
-                  {isSA && (
-                    <button className="text-xs text-brand-600 hover:underline" onClick={() => hr.saveEmployee({ ...e, salaryLocked: !e.salaryLocked })}>
+                  {isOwner && (
+                    <button className="text-xs text-brand-600 hover:underline print:hidden" onClick={() => hr.saveEmployee({ ...e, salaryLocked: !e.salaryLocked })}>
                       {e.salaryLocked ? <><Unlock size={11} className="inline" /> Unlock</> : <><Lock size={11} className="inline" /> Lock</>}
                     </button>
                   )}
@@ -134,7 +142,11 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
               }
             />
           </dl>
-        </Card>
+        </Card> : (
+          <Card title="Bank & salary">
+            <div className="flex items-center gap-2 py-4 text-[13px] text-slate-500"><Lock size={14} /> Salary and bank details are only visible to people allowed to see salaries.</div>
+          </Card>
+        )}
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
@@ -143,7 +155,7 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
             docs={e.documents}
             today={hr.today}
             canUpload={canEdit}
-            canVerify={isSA}
+            canVerify={isFull}
             canRemove={canEdit}
             onAdd={(d) => hr.addDocument(e.id, d)}
             onRemove={(docId) => hr.removeDocument(e.id, docId)}
@@ -151,7 +163,7 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
           />
         </Card>
 
-        <Card title={`Attendance · ${now.toLocaleDateString("en-PK", { month: "long" })}`} action={{ label: "Details", href: "/hrm/attendance" }}>
+        <Card title={`Attendance · ${now.toLocaleDateString("en-PK", { month: "long" })}`} action={{ label: "Monthly report", href: `/hrm/attendance/report/${e.id}` }}>
           <div className="grid grid-cols-2 gap-3 text-[13px]">
             {[["Present", count("present"), "text-emerald-600"], ["Late", count("late"), "text-amber-600"], ["Absent", count("absent") - (hr.statusOf(e.id, hr.today) === "absent" ? 1 : 0), "text-rose-600"], ["On leave", count("leave"), "text-sky-600"]].map(([l, n, c]) => (
               <div key={l as string} className="rounded-lg bg-slate-50 px-3 py-2">
@@ -216,7 +228,7 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
               <Select value={change.field} onChange={(ev) => setChange({ ...change, field: ev.target.value as ProfileChangeRequest["field"] })} options={CHANGE_FIELDS} />
             </Field>
             <Field label="New value"><Input value={change.value} onChange={(ev) => setChange({ ...change, value: ev.target.value })} /></Field>
-            <p className="text-xs text-slate-500">Admin reviews the request. Your profile updates once it is approved. Requested by {actorName(role)}.</p>
+            <p className="text-xs text-slate-500">Admin reviews the request. Your profile updates once it is approved. Requested by {hr.nameOf(me)}.</p>
           </div>
         </Modal>
       )}

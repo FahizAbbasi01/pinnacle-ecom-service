@@ -11,19 +11,23 @@ import { dateShort, greeting, pkrShort } from "@/lib/format";
 import { Badge, BarList, Card, Hero, HeroStat, Progress, Stat } from "../ui";
 import { ApprovalList, AttendanceSnapshot, RevenueTrend, TicketList, withSla } from "../widgets";
 import { useHR } from "../hr-store";
+import { useRole } from "../role-context";
 import { useCRM } from "../crm-store";
 import { crmLeads, crmOpenTickets } from "../crm/dashboard-feed";
 import { approvalsFeed, decideFromFeed, todayAttendance } from "../hr/dashboard-feed";
 
 export function SuperAdminDashboard({ now }: { now: Date }) {
   const hr = useHR();
+  const r = useRole();
+  const who = { id: r.me, panel: r.role, canApprove: r.canApprove };
+  const first = (hr?.nameOf(r.me) ?? "").split(" ")[0];
   const crm = useCRM();
   const finance = getFinance(now);
   const leads = crm ? crmLeads(crm) : getLeads(now);
   const tickets = crm ? crmOpenTickets(crm) : getOpenTickets(now);
   const attendance = hr ? todayAttendance(hr) : getAttendanceToday(now);
   const projects = getProjects(now);
-  const approvals = (hr ? approvalsFeed(hr, now) : getApprovals(now)).filter((a) => a.stage === "pending_l2");
+  const approvals = (hr ? approvalsFeed(hr, now, who) : getApprovals(now)).filter((a) => a.mine);
 
   const sources: LeadSource[] = ["Social Media", "Website", "Manual", "Other"];
   const converted = leads.filter((l) => l.status === "converted").length;
@@ -40,7 +44,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
   return (
     <>
       <Hero
-        title={`${greeting(now)}, Imran`}
+        title={`${greeting(now)}, ${first}`}
         subtitle={`Company overview · ${finance.month}`}
         right={<span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/15"><Wallet size={12} /> Payroll run {dateShort(payroll)}</span>}
       >
@@ -117,7 +121,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
 
       <div className="mt-4">
         <Card title={`Pending final approvals (${approvals.length})`} action={{ label: "Approvals hub", href: "/hrm/approvals" }}>
-          <ApprovalList items={approvals} actionLabel="Approve" onDecide={(id, d) => !!hr && decideFromFeed(hr, id, d, "Imran Qureshi")} />
+          <ApprovalList items={approvals} actionLabel="Approve" onDecide={(id, d) => !!hr && decideFromFeed(hr, id, d, r.me)} />
         </Card>
       </div>
 

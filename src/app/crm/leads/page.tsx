@@ -20,7 +20,10 @@ const SERVICES = ["Daraz store setup", "Shopify website", "Amazon seller onboard
 
 export default function LeadsPage() {
   const crm = useCRM();
-  const { me, isSA, isStaff, nameOf, employees } = useActor();
+  const { me, nameOf, employees, can, scope, inScope, myDept } = useActor();
+  const own = scope("crm/leads") === "own";
+  const canAdd = can("crm/leads", 2);
+  const isFull = can("crm/leads", 3);
   const router = useRouter();
   const [view, setView] = useState<View>("all");
   const [q, setQ] = useState("");
@@ -30,10 +33,12 @@ export default function LeadsPage() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [draft, setDraft] = useState({ clientName: "", phone: "", businessName: "", city: "Lahore", source: "Manual" as LeadSource, sourceNote: "", interest: SERVICES[0], agentId: "", note: "" });
   const [tried, setTried] = useState(false);
-  useQueryAction("new", () => { setTried(false); setAdding(true); });
+  useQueryAction("new", () => { if (canAdd) { setTried(false); setAdding(true); } });
 
   const endOfToday = crm ? `${crm.today}T23:59` : "";
-  const base = useMemo(() => (crm ? crm.leads.filter((l) => !isStaff || l.agentId === me) : []), [crm, isStaff, me]);
+  const base = useMemo(() => (crm ? crm.leads.filter((l) => inScope("crm/leads", [l.agentId])) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [crm, me, own, myDept]);
   const isDue = (l: (typeof base)[number]) => !!l.nextFollowUpAt && l.nextFollowUpAt <= endOfToday && l.status !== "converted" && l.status !== "lost";
 
   const rows = useMemo(() => {
@@ -66,7 +71,7 @@ export default function LeadsPage() {
     const id = crm.addLead({
       clientName: draft.clientName.trim(), phone: draft.phone, businessName: draft.businessName.trim(), city: draft.city.trim(),
       source: draft.source, sourceNote: draft.sourceNote.trim(), interest: draft.interest,
-      agentId: isStaff ? me : draft.agentId || undefined, nextFollowUpAt: `${crm.today}T${String(Math.min(crm.now.getHours() + 1, 17)).padStart(2, "0")}:00`,
+      agentId: own ? me : draft.agentId || undefined, nextFollowUpAt: `${crm.today}T${String(Math.min(crm.now.getHours() + 1, 17)).padStart(2, "0")}:00`,
     }, me);
     setAdding(false);
     router.push(`/crm/leads/${id}`);
@@ -75,12 +80,12 @@ export default function LeadsPage() {
   return (
     <>
       <PageHeader
-        title={isStaff ? "My Leads" : "Leads"}
-        subtitle={isStaff ? "Your assigned leads and follow-ups" : "Every lead with its contact history and next follow-up"}
+        title={own ? "My Leads" : "Leads"}
+        subtitle={own ? "Your assigned leads and follow-ups" : "Every lead with its contact history and next follow-up"}
         right={
           <div className="flex gap-2">
-            {isSA && <Button variant="secondary" onClick={() => setRulesOpen(true)}><Settings2 size={14} /> <span className="hidden sm:inline">Assignment rules</span></Button>}
-            <Button onClick={() => { setTried(false); setAdding(true); }}><Plus size={15} /> Add lead</Button>
+            {isFull && scope("crm/leads") === "all" && <Button variant="secondary" onClick={() => setRulesOpen(true)}><Settings2 size={14} /> <span className="hidden sm:inline">Assignment rules</span></Button>}
+            {canAdd && <Button onClick={() => { setTried(false); setAdding(true); }}><Plus size={15} /> Add lead</Button>}
           </div>
         }
       />
@@ -105,10 +110,10 @@ export default function LeadsPage() {
       </div>
 
       <Card bodyClass="p-0">
-        <div className="flex flex-wrap gap-2 border-b border-navy-50 p-3">
+        <div className="flex flex-wrap gap-2 border-b border-navy-50 p-3 print:hidden">
           <SearchInput value={q} onChange={setQ} placeholder="Search client, business, phone, service" />
           <Select value={source} onChange={(e) => setSource(e.target.value)} options={[{ value: "", label: "All sources" }, ...LEAD_SOURCES]} className="!w-auto flex-1 sm:!w-40 sm:flex-none" />
-          {!isStaff && <PersonSelect value={agent} onChange={setAgent} people={sales} allLabel="All agents" className="!w-auto flex-1 sm:!w-44 sm:flex-none" />}
+          {!own && <PersonSelect value={agent} onChange={setAgent} people={sales} allLabel="All agents" className="!w-auto flex-1 sm:!w-44 sm:flex-none" />}
         </div>
         {rows.length === 0 ? <Empty>No leads here</Empty> : (
           <ul className="divide-y divide-navy-50">
@@ -126,7 +131,7 @@ export default function LeadsPage() {
                       </div>
                       <div className="mt-0.5 truncate text-xs text-slate-500">
                         {l.clientName} · {l.interest} · {l.source}
-                        {!isStaff && ` · ${nameOf(l.agentId)}`}
+                        {!own && ` · ${nameOf(l.agentId)}`}
                       </div>
                     </div>
                     <div className="shrink-0 text-right text-xs">
@@ -159,7 +164,7 @@ export default function LeadsPage() {
             <Field label="Lead from"><Select value={draft.source} onChange={(e) => setDraft({ ...draft, source: e.target.value as LeadSource })} options={LEAD_SOURCES} /></Field>
             <Field label="Source detail" hint="e.g. Facebook ad, referral, walk-in"><Input value={draft.sourceNote} onChange={(e) => setDraft({ ...draft, sourceNote: e.target.value })} /></Field>
             <Field label="Interested in"><Select value={draft.interest} onChange={(e) => setDraft({ ...draft, interest: e.target.value })} options={SERVICES} /></Field>
-            {!isStaff && (
+            {!own && (
               <Field label="Assign to" hint={crm.autoAssign.enabled ? "Leave on Auto to use round-robin" : undefined}>
                 <PersonSelect value={draft.agentId} onChange={(v) => setDraft({ ...draft, agentId: v })} people={sales} allLabel={crm.autoAssign.enabled ? "Auto (round-robin)" : `Me (${nameOf(me)})`} />
               </Field>

@@ -4,6 +4,7 @@ import { RoleProvider } from "@/components/role-context";
 import { Shell } from "@/components/shell";
 import { HRProvider } from "@/components/hr-store";
 import { CRMProvider } from "@/components/crm-store";
+import { OfficeProvider } from "@/components/office-store";
 
 export const metadata: Metadata = {
   title: "Pinnacle Office",
@@ -23,11 +24,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="antialiased">
         <RoleProvider>
-          <HRProvider>
-            <CRMProvider>
-              <Shell>{children}</Shell>
-            </CRMProvider>
-          </HRProvider>
+          <OfficeProvider>
+            <HRProvider>
+              <CRMProvider>
+                <Shell>{children}</Shell>
+              </CRMProvider>
+            </HRProvider>
+          </OfficeProvider>
         </RoleProvider>
       </body>
     </html>

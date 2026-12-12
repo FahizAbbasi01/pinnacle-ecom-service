@@ -54,6 +54,41 @@ Business rules from the requirements are in `src/lib/policy.ts`:
 - **Phones:** bottom tab bar (Home, Attendance, Staff…) plus "More" for the full menu, card lists instead of
   wide tables, larger buttons, and no zoom when typing. Staff can "Add to Home Screen" to open it like an app.
 
+## Sign in, permissions and office rules
+
+**Sign in** – each employee has a unique User ID and password. Employees can't reset their own password; the
+Super Admin resets it. A **suspended** employee can't sign in; **Reinstate** gives the same account back with all
+history kept. Demo sign-ins (password `pinnacle@123`): PES-001 Super Admin · PES-002 Admin · PES-003 Supervisor ·
+PES-007 Sales · PES-012 Support · PES-010 Reception · PES-006 Accounts.
+*Sample mode keeps logins in the browser – real, secure login (hashed passwords, server sessions) comes with the database.*
+
+**Roles & Permissions** (`/settings/roles`, Super Admin) – for every module: No access / View / Add & edit /
+Full control, and whose records: Own / Department / Everyone. Two switches: *Can see salaries* and *Can approve
+requests*. Ready-made profiles (Super Admin, Admin, Accounts, Supervisor, Sales, Support, Reception, HR Officer,
+General Staff) plus per-employee customising. Every change is in the change history. The Super Admin can
+**View as** any employee to check exactly what they see.
+
+**Salaries** are visible only to people with *Can see salaries* (Super Admin and Accounts by default) and to the
+employee for their own profile. Admin does not see salaries.
+
+**Leave approvals** – Supervisor → Admin → Super Admin (people without a supervisor start at Admin). Each
+employee has a *Reports to* supervisor. Rejections need a reason the employee can see.
+
+**Office Policy** (`/settings/policy`, Super Admin) – timings, grace time, working days, late coming as % of the
+day's or monthly salary by minutes late (rows you define), half-day rule, absent deduction, per-employee **fixed
+fine** instead of %, leave allowance, approval chains, payroll day, **Retention 10%** for everyone, and
+**Miscellaneous** deductions per employee (income tax, loans, advances…). Values are checked before saving, each
+change has an effective date and is recorded in the history, and a **salary preview** shows the effect.
+
+**Service Charges** (`/crm/services`) – the approved rate list; Super Admin and Admin edit, everyone else views.
+Every price change is recorded.
+
+**Notifications** – the bell shows: visitor waiting at reception (to the person being visited), new or moved
+leads, complaints assigned, leave/correction requests to approve, and decisions back to the employee.
+
+**Print** – the Print button (top bar) prints any page with the company logo, title, date and who printed it;
+lists print exactly as filtered. Each employee has a printable **monthly attendance report** with signature lines.
+
 ## Easy to use
 
 - **"What do you want to do?"** – big colourful buttons on every dashboard for each role's most common jobs

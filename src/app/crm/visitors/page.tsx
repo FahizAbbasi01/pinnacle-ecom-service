@@ -13,27 +13,28 @@ import { addDays, fmtDate, fmtTime, hoursBetween, fmtHours } from "@/lib/dates";
 export default function VisitorsPage() {
   const crm = useCRM();
   const hr = useHR();
-  const { me, isSA, isStaff, nameOf, employees } = useActor();
+  const { me, nameOf, employees, can, scope, inScope, myDept } = useActor();
+  const own = scope("crm/visitors") === "own";
+  const isFull = can("crm/visitors", 3);
   const [date, setDate] = useState("");
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [tried, setTried] = useState(false);
-  useQueryAction("new", () => { setTried(false); setAdding(true); });
+  useQueryAction("new", () => { if (canLog) { setTried(false); setAdding(true); } });
   const [v, setV] = useState({ name: "", phone: "", cnic: "", purpose: "", meetToId: "" });
 
-  const reception = !!hr?.employee(me) && hr.employee(me)!.department === "Reception";
-  const canLog = !isStaff || reception;
+  const canLog = can("crm/visitors", 2);
   const day = date || crm?.today || "";
 
   const rows = useMemo(() => {
     if (!crm) return [];
     const s = q.trim().toLowerCase();
     return crm.visitors
-      .filter((x) => x.timeIn.startsWith(day) && (!isStaff || reception || x.meetToId === me) &&
+      .filter((x) => x.timeIn.startsWith(day) && inScope("crm/visitors", [x.meetToId, x.loggedById]) &&
         (!s || [x.name, x.phone, x.cnic, x.purpose, nameOf(x.meetToId)].some((f) => f.toLowerCase().includes(s))))
       .sort((a, b) => b.timeIn.localeCompare(a.timeIn));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [crm, day, q, isStaff, reception, me]);
+  }, [crm, day, q, me, own, myDept]);
 
   if (!crm) return <Loading />;
   const inside = rows.filter((x) => !x.timeOut);
@@ -56,11 +57,11 @@ export default function VisitorsPage() {
   return (
     <>
       <PageHeader
-        title={isStaff && !reception ? "My Visitors" : "Visitor Register"}
-        subtitle={isStaff && !reception ? "People who came to meet you" : "Reception log of everyone who visits the office"}
+        title={own && !canLog ? "My Visitors" : "Visitor Register"}
+        subtitle={own && !canLog ? "People who came to meet you" : "Reception log of everyone who visits the office"}
         right={canLog && (
           <div className="flex gap-2">
-            {isSA && <Button variant="secondary" className="hidden sm:inline-flex" onClick={() => downloadCsv(`visitors-${day}.csv`, ["Visitor Name", "Contact no", "CNIC #", "Purpose", "Time IN", "Time OUT", "Meet To"], rows.map((x) => [x.name, x.phone, x.cnic, x.purpose, x.timeIn.replace("T", " "), x.timeOut?.replace("T", " "), nameOf(x.meetToId)]))}><Download size={14} /> Export</Button>}
+            {isFull && <Button variant="secondary" className="hidden sm:inline-flex" onClick={() => downloadCsv(`visitors-${day}.csv`, ["Visitor Name", "Contact no", "CNIC #", "Purpose", "Time IN", "Time OUT", "Meet To"], rows.map((x) => [x.name, x.phone, x.cnic, x.purpose, x.timeIn.replace("T", " "), x.timeOut?.replace("T", " "), nameOf(x.meetToId)]))}><Download size={14} /> Export</Button>}
             <Button onClick={() => { setTried(false); setAdding(true); }}><Plus size={15} /> Visitor IN</Button>
           </div>
         )}
@@ -79,7 +80,7 @@ export default function VisitorsPage() {
       </div>
 
       <Card bodyClass="p-0">
-        {!isStaff && <div className="border-b border-navy-50 p-3"><SearchInput value={q} onChange={setQ} placeholder="Search visitor, number, CNIC, purpose, host" /></div>}
+        {!own && <div className="border-b border-navy-50 p-3"><SearchInput value={q} onChange={setQ} placeholder="Search visitor, number, CNIC, purpose, host" /></div>}
         {rows.length === 0 ? <Empty>No visitors {day === crm.today ? "yet today" : "on this day"}</Empty> : (
           <ul className="divide-y divide-navy-50">
             {rows.map((x) => (
@@ -91,7 +92,7 @@ export default function VisitorsPage() {
                   </div>
                   <div className="text-xs text-slate-500">{x.purpose} · meets <b className="font-semibold text-navy-800">{nameOf(x.meetToId)}</b></div>
                   <div className="tabular text-xs text-slate-400">
-                    {x.phone}{!isStaff && x.cnic ? ` · CNIC ${x.cnic}` : ""}
+                    {x.phone}{canLog && x.cnic ? ` · CNIC ${x.cnic}` : ""}
                   </div>
                 </div>
                 <div className="tabular text-right text-xs">

@@ -17,11 +17,14 @@ import type {
 import {
   seedProfiles, seedPunches, seedHolidays, seedLeaves, seedCorrections, seedProfileChanges, seedRangeStart, isLateTime,
 } from "@/lib/hr-seed";
-import { addDays, dateRange, hm, parseYmd, ymd } from "@/lib/dates";
+import { addDays, dateRange, dt, hm, parseYmd, ymd } from "@/lib/dates";
 import { OFFICE_POLICY } from "@/lib/policy";
 import { useRole } from "./role-context";
+import { useOffice } from "./office-store";
+import { STEP_LABEL, firstStage, nextStage as stepAfter, pathFor, targetFor } from "@/lib/approvals";
+import type { ApprovalStep } from "@/lib/hr-types";
 
-const KEY = "pinnacle.hr.v1";
+const KEY = "pinnacle.hr.v2";
 
 type State = {
   seededThrough: string; // last date punches were generated for
@@ -33,7 +36,7 @@ type State = {
   holidays: Holiday[];
 };
 
-export type Decision = "approve" | "reject" | "forward";
+export type Decision = "approve" | "reject";
 
 type Ctx = State & {
   ready: boolean;
@@ -52,10 +55,11 @@ type Ctx = State & {
   checkIn: (id: string) => void;
   checkOut: (id: string) => void;
   setPunch: (id: string, date: string, checkIn: string | undefined, checkOut: string | undefined, by: string) => void;
-  applyLeave: (r: Omit<LeaveRequest, "id" | "submittedAt" | "stage">) => void;
-  decideLeave: (reqId: string, d: Decision, by: string) => void;
-  requestCorrection: (r: Omit<CorrectionRequest, "id" | "submittedAt" | "stage">) => void;
-  decideCorrection: (reqId: string, d: Decision, by: string) => void;
+  applyLeave: (r: Omit<LeaveRequest, "id" | "submittedAt" | "stage" | "path" | "trail">) => void;
+  /** `byId` = employee who decides; `note` is optional (e.g. reason for rejection). */
+  decideLeave: (reqId: string, d: Decision, byId: string, note?: string) => void;
+  requestCorrection: (r: Omit<CorrectionRequest, "id" | "submittedAt" | "stage" | "path" | "trail">) => void;
+  decideCorrection: (reqId: string, d: Decision, byId: string, note?: string) => void;
   requestProfileChange: (r: Omit<ProfileChangeRequest, "id" | "submittedAt" | "stage">) => void;
   decideProfileChange: (reqId: string, d: Decision) => void;
   addHoliday: (h: Holiday) => void;
@@ -95,7 +99,8 @@ let counter = Date.now() % 100000;
 const uid = (p: string) => `${p}-${++counter}`;
 
 export function HRProvider({ children }: { children: React.ReactNode }) {
-  const { now } = useRole();
+  const { now, panelOf } = useRole();
+  const office = useOffice();
   const [state, setState] = useState<State | null>(null);
 
   useEffect(() => {
@@ -147,8 +152,15 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
       return p.checkIn || p.checkOut ? [...rest, p] : rest;
     };
 
-    const nextStage = (stage: LeaveRequest["stage"], d: Decision) =>
-      d === "approve" ? "approved" : d === "reject" ? "rejected" : stage === "pending_l1" ? "pending_l2" : stage;
+    const notify = (to: string, text: string, href: string, kind: "leave" | "correction" | "profile") =>
+      office?.notify({ to, text, href, kind });
+    const pathOf = (employeeId: string, chain: "leave" | "shortLeave" | "correction"): ApprovalStep[] => {
+      const e = employee(employeeId);
+      const sup = e?.supervisorId && e.supervisorId !== employeeId && employee(e.supervisorId)?.filingStatus === "Active" ? e.supervisorId : undefined;
+      return pathFor(office?.policy.approvals[chain] ?? "sup_admin_sa", { hasSupervisor: !!sup, requesterPanel: panelOf(employeeId) });
+    };
+    const nameOf = (id: string) => employee(id)?.name ?? id;
+    const fmt = (d: string) => parseYmd(d).toLocaleDateString("en-PK", { day: "numeric", month: "short" });
 
     return {
       ...s,
@@ -191,29 +203,66 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
         return p ? { ...st, punches: upsertPunch(st.punches, { ...p, checkOut: hm(new Date()) }) } : st;
       }),
       setPunch: (id, date, ci, co, by) => update((st) => ({ ...st, punches: upsertPunch(st.punches, { employeeId: id, date, checkIn: ci, checkOut: co, editedBy: by }) })),
-      applyLeave: (r) => update((st) => ({ ...st, leaves: [{ ...r, id: uid("LV"), submittedAt: today, stage: "pending_l1" }, ...st.leaves] })),
-      decideLeave: (reqId, d, by) => update((st) => ({
-        ...st,
-        leaves: st.leaves.map((l) => (l.id === reqId ? { ...l, stage: nextStage(l.stage, d), decidedBy: d === "forward" ? l.decidedBy : by } : l)),
-      })),
-      requestCorrection: (r) => update((st) => ({ ...st, corrections: [{ ...r, id: uid("CR"), submittedAt: today, stage: "pending_l1" }, ...st.corrections] })),
-      decideCorrection: (reqId, d, by) => update((st) => {
-        const c = st.corrections.find((x) => x.id === reqId);
-        if (!c) return st;
-        let punches = st.punches;
-        if (d === "approve") {
-          const p = st.punches.find((x) => x.employeeId === c.employeeId && x.date === c.date);
-          punches = upsertPunch(punches, {
-            employeeId: c.employeeId, date: c.date,
-            checkIn: c.checkIn ?? p?.checkIn, checkOut: c.checkOut ?? p?.checkOut, editedBy: `${by} (correction ${c.id})`,
-          });
+      applyLeave: (r) => {
+        const path = pathOf(r.employeeId, r.type === "Short Leave" ? "shortLeave" : "leave");
+        const stage = firstStage(path);
+        const id = uid("LV");
+        update((st) => ({ ...st, leaves: [{ ...r, id, submittedAt: today, stage, path, trail: [] }, ...st.leaves] }));
+        if (stage !== "approved") {
+          notify(targetFor(stage as ApprovalStep, employee(r.employeeId) ?? {}), `${nameOf(r.employeeId)} asked for ${r.type.toLowerCase()} leave (${fmt(r.from)}). Waiting for your approval.`, "/hrm/attendance?tab=leaves", "leave");
         }
-        return {
-          ...st, punches,
-          corrections: st.corrections.map((x) => (x.id === reqId ? { ...x, stage: nextStage(x.stage, d), decidedBy: d === "forward" ? x.decidedBy : by } : x)),
-        };
-      }),
-      requestProfileChange: (r) => update((st) => ({ ...st, profileChanges: [{ ...r, id: uid("PC"), submittedAt: today, stage: "pending_l1" }, ...st.profileChanges] })),
+      },
+      decideLeave: (reqId, d, byId, note) => {
+        const l = s.leaves.find((x) => x.id === reqId);
+        if (!l || l.stage === "approved" || l.stage === "rejected") return;
+        const step = l.stage as ApprovalStep;
+        const stage = d === "reject" ? "rejected" : stepAfter(l.path, step);
+        update((st) => ({
+          ...st,
+          leaves: st.leaves.map((x) => (x.id === reqId ? { ...x, stage, trail: [...x.trail, { step, byId, at: dt(new Date()), decision: d === "approve" ? "approved" : "rejected", note }] } : x)),
+        }));
+        const what = `${l.type} leave (${fmt(l.from)})`;
+        if (stage === "approved") notify(l.employeeId, `Your ${what} is approved.`, "/hrm/attendance", "leave");
+        else if (stage === "rejected") notify(l.employeeId, `Your ${what} was not approved by ${nameOf(byId)}${note ? `: ${note}` : "."}`, "/hrm/attendance", "leave");
+        else {
+          notify(l.employeeId, `Your ${what} was approved by ${STEP_LABEL[step]} and is now with ${STEP_LABEL[stage as ApprovalStep]}.`, "/hrm/attendance", "leave");
+          notify(targetFor(stage as ApprovalStep, employee(l.employeeId) ?? {}), `${nameOf(l.employeeId)}'s ${what} needs your approval.`, "/hrm/attendance?tab=leaves", "leave");
+        }
+      },
+      requestCorrection: (r) => {
+        const path = pathOf(r.employeeId, "correction");
+        const stage = firstStage(path);
+        update((st) => ({ ...st, corrections: [{ ...r, id: uid("CR"), submittedAt: today, stage, path, trail: [] }, ...st.corrections] }));
+        if (stage !== "approved") notify(targetFor(stage as ApprovalStep, employee(r.employeeId) ?? {}), `${nameOf(r.employeeId)} asked to fix attendance for ${fmt(r.date)}.`, "/hrm/attendance?tab=corrections", "correction");
+      },
+      decideCorrection: (reqId, d, byId, note) => {
+        const c = s.corrections.find((x) => x.id === reqId);
+        if (!c || c.stage === "approved" || c.stage === "rejected") return;
+        const step = c.stage as ApprovalStep;
+        const stage = d === "reject" ? "rejected" : stepAfter(c.path, step);
+        update((st) => {
+          let punches = st.punches;
+          if (stage === "approved") {
+            const p = st.punches.find((x) => x.employeeId === c.employeeId && x.date === c.date);
+            punches = upsertPunch(punches, {
+              employeeId: c.employeeId, date: c.date,
+              checkIn: c.checkIn ?? p?.checkIn, checkOut: c.checkOut ?? p?.checkOut, editedBy: `${nameOf(byId)} (correction ${c.id})`,
+            });
+          }
+          return {
+            ...st, punches,
+            corrections: st.corrections.map((x) => (x.id === reqId ? { ...x, stage, trail: [...x.trail, { step, byId, at: dt(new Date()), decision: d === "approve" ? "approved" : "rejected", note }] } : x)),
+          };
+        });
+        const what = `attendance correction for ${fmt(c.date)}`;
+        if (stage === "approved") notify(c.employeeId, `Your ${what} is approved and your record is updated.`, "/hrm/attendance", "correction");
+        else if (stage === "rejected") notify(c.employeeId, `Your ${what} was not approved${note ? `: ${note}` : "."}`, "/hrm/attendance", "correction");
+        else notify(targetFor(stage as ApprovalStep, employee(c.employeeId) ?? {}), `${nameOf(c.employeeId)}'s ${what} needs your approval.`, "/hrm/attendance?tab=corrections", "correction");
+      },
+      requestProfileChange: (r) => {
+        update((st) => ({ ...st, profileChanges: [{ ...r, id: uid("PC"), submittedAt: today, stage: "pending_admin" }, ...st.profileChanges] }));
+        notify("role:admin", `${nameOf(r.employeeId)} asked to change their ${r.field}.`, "/hrm/employees", "profile");
+      },
       decideProfileChange: (reqId, d) => update((st) => {
         const r = st.profileChanges.find((x) => x.id === reqId);
         if (!r) return st;
@@ -224,6 +273,7 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
           profileChanges: st.profileChanges.map((x) => (x.id === reqId ? { ...x, stage: d === "approve" ? "approved" : "rejected" } : x)),
         };
       }),
+      // (notification for profile changes is sent by the page after deciding)
       addHoliday: (h) => update((st) => ({ ...st, holidays: [...st.holidays.filter((x) => x.date !== h.date), h].sort((a, b) => a.date.localeCompare(b.date)) })),
       removeHoliday: (date) => update((st) => ({ ...st, holidays: st.holidays.filter((h) => h.date !== date) })),
       resetSample: () => {
@@ -231,7 +281,7 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
         setState(freshState(new Date()));
       },
     };
-  }, [state, now, today, update]);
+  }, [state, now, today, update, office, panelOf]);
 
   return <HRContext.Provider value={value}>{children}</HRContext.Provider>;
 }

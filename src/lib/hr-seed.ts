@@ -22,6 +22,12 @@ const SALARY: Record<string, number> = {
   "Store Keeper": 45000, Intern: 25000, "HR Officer": 70000,
 };
 
+/** Sales staff report to Usman (Sales Lead), support staff to Ayesha (Support Lead). */
+const SUPERVISOR: Record<string, string> = {
+  E05: "E03", E07: "E03", E11: "E03", E15: "E03", E18: "E03", E21: "E03",
+  E08: "E04", E12: "E04", E16: "E04", E19: "E04",
+};
+
 /** Small deterministic random number generator so sample data is the same on every load. */
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -83,6 +89,7 @@ export function seedProfiles(now: Date): EmployeeProfile[] {
       iban: `PK${pad(10 + Math.floor(r() * 89), 2)}${BANK_CODES[bank]}${pad(Math.floor(r() * 1e8), 8)}${pad(Math.floor(r() * 1e8), 8)}`,
       basicSalary: SALARY[e.designation] ?? 60000,
       salaryLocked: i % 3 !== 2,
+      supervisorId: SUPERVISOR[e.id],
     };
   });
 }
@@ -144,15 +151,25 @@ export function seedLeaves(now: Date): LeaveRequest[] {
   const today = ymd(now);
   const mon = nextWeekday(today, 1);
   const fri = nextWeekday(today, 5);
+  const full = ["pending_sup", "pending_admin", "pending_sa"] as LeaveRequest["path"];
+  const t = (step: LeaveRequest["path"][number], byId: string, at: string) => ({ step, byId, at: `${at}T11:00`, decision: "approved" as const });
   return [
-    { id: "LV-101", employeeId: "E16", type: "Sick", from: today, to: addDays(today, 1), reason: "Fever, doctor advised rest", submittedAt: today, stage: "approved", decidedBy: "Sana Malik" },
-    { id: "LV-102", employeeId: "E20", type: "Annual", from: addDays(today, -1), to: addDays(today, 2), reason: "Family wedding in Multan", submittedAt: addDays(today, -9), stage: "approved", decidedBy: "Imran Qureshi" },
-    { id: "LV-103", employeeId: "E12", type: "Casual", from: mon, to: addDays(mon, 1), reason: "Personal work", submittedAt: today, stage: "pending_l1" },
-    { id: "LV-104", employeeId: "E07", type: "Casual", from: fri, to: fri, reason: "Sister's admission at university", submittedAt: today, stage: "pending_l1" },
-    { id: "LV-105", employeeId: "E19", type: "Short Leave", from: today, to: today, hours: "15:30–17:30", reason: "Bank visit", submittedAt: today, stage: "pending_l1" },
-    { id: "LV-106", employeeId: "E04", type: "Annual", from: addDays(mon, 7), to: addDays(mon, 12), reason: "Umrah", submittedAt: addDays(today, -1), stage: "pending_l2" },
-    { id: "LV-107", employeeId: "E11", type: "Casual", from: addDays(today, -6), to: addDays(today, -6), reason: "Personal", submittedAt: addDays(today, -8), stage: "rejected", decidedBy: "Sana Malik" },
-    { id: "LV-108", employeeId: "E07", type: "Sick", from: addDays(today, -20), to: addDays(today, -19), reason: "Flu", submittedAt: addDays(today, -20), stage: "approved", decidedBy: "Sana Malik" },
+    { id: "LV-101", employeeId: "E16", type: "Sick", from: today, to: addDays(today, 1), reason: "Fever, doctor advised rest", submittedAt: today, stage: "approved", path: full,
+      trail: [t("pending_sup", "E04", today), t("pending_admin", "E02", today), t("pending_sa", "E01", today)] },
+    { id: "LV-102", employeeId: "E20", type: "Annual", from: addDays(today, -1), to: addDays(today, 2), reason: "Family wedding in Multan", submittedAt: addDays(today, -9), stage: "approved",
+      path: ["pending_admin", "pending_sa"], trail: [t("pending_admin", "E02", addDays(today, -8)), t("pending_sa", "E01", addDays(today, -7))] },
+    { id: "LV-103", employeeId: "E12", type: "Casual", from: mon, to: addDays(mon, 1), reason: "Personal work", submittedAt: today, stage: "pending_sup", path: full, trail: [] },
+    { id: "LV-104", employeeId: "E07", type: "Casual", from: fri, to: fri, reason: "Sister's admission at university", submittedAt: today, stage: "pending_admin", path: full,
+      trail: [t("pending_sup", "E03", today)] },
+    { id: "LV-105", employeeId: "E19", type: "Short Leave", from: today, to: today, hours: "15:30–17:30", reason: "Bank visit", submittedAt: today, stage: "pending_sup", path: full, trail: [] },
+    { id: "LV-106", employeeId: "E04", type: "Annual", from: addDays(mon, 7), to: addDays(mon, 12), reason: "Umrah", submittedAt: addDays(today, -1), stage: "pending_sa",
+      path: ["pending_admin", "pending_sa"], trail: [t("pending_admin", "E02", today)] },
+    { id: "LV-107", employeeId: "E11", type: "Casual", from: addDays(today, -6), to: addDays(today, -6), reason: "Personal", submittedAt: addDays(today, -8), stage: "rejected", path: full,
+      trail: [{ step: "pending_sup", byId: "E03", at: `${addDays(today, -7)}T10:00`, decision: "rejected", note: "Month-end targets" }] },
+    { id: "LV-108", employeeId: "E07", type: "Sick", from: addDays(today, -20), to: addDays(today, -19), reason: "Flu", submittedAt: addDays(today, -20), stage: "approved", path: full,
+      trail: [t("pending_sup", "E03", addDays(today, -20)), t("pending_admin", "E02", addDays(today, -20)), t("pending_sa", "E01", addDays(today, -19))] },
+    { id: "LV-109", employeeId: "E09", type: "Casual", from: addDays(mon, 2), to: addDays(mon, 2), reason: "Utility bills and NADRA visit", submittedAt: today, stage: "pending_admin",
+      path: ["pending_admin", "pending_sa"], trail: [] },
   ];
 }
 
@@ -160,16 +177,18 @@ export function seedCorrections(now: Date): CorrectionRequest[] {
   const today = ymd(now);
   let y = addDays(today, -1);
   if (new Date(y + "T00:00:00").getDay() === 0) y = addDays(y, -1);
+  const sa = ["pending_sup", "pending_admin"] as CorrectionRequest["path"];
   return [
-    { id: "CR-51", employeeId: "E09", date: y, checkOut: "17:40", reason: "Forgot to check out", submittedAt: today, stage: "pending_l1" },
-    { id: "CR-52", employeeId: "E13", date: addDays(y, -1), checkIn: "08:55", reason: "Biometric device was not working in the morning", submittedAt: today, stage: "pending_l1" },
-    { id: "CR-48", employeeId: "E07", date: addDays(today, -12), checkOut: "17:35", reason: "Phone battery died, could not check out", submittedAt: addDays(today, -11), stage: "approved", decidedBy: "Sana Malik" },
+    { id: "CR-51", employeeId: "E09", date: y, checkOut: "17:40", reason: "Forgot to check out", submittedAt: today, stage: "pending_admin", path: ["pending_admin"], trail: [] },
+    { id: "CR-52", employeeId: "E12", date: addDays(y, -1), checkIn: "08:55", reason: "Biometric device was not working in the morning", submittedAt: today, stage: "pending_sup", path: sa, trail: [] },
+    { id: "CR-48", employeeId: "E07", date: addDays(today, -12), checkOut: "17:35", reason: "Phone battery died, could not check out", submittedAt: addDays(today, -11), stage: "approved", path: sa,
+      trail: [{ step: "pending_sup", byId: "E03", at: `${addDays(today, -11)}T12:00`, decision: "approved" }, { step: "pending_admin", byId: "E02", at: `${addDays(today, -11)}T15:00`, decision: "approved" }] },
   ];
 }
 
 export function seedProfileChanges(now: Date): ProfileChangeRequest[] {
   return [
-    { id: "PC-7", employeeId: "E08", field: "Present Address", newValue: "Flat 12, Block C, Askari 11, Lahore", submittedAt: ymd(now), stage: "pending_l1" },
+    { id: "PC-7", employeeId: "E08", field: "Present Address", newValue: "Flat 12, Block C, Askari 11, Lahore", submittedAt: ymd(now), stage: "pending_admin" },
   ];
 }
 

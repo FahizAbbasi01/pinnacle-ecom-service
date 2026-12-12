@@ -7,10 +7,12 @@ import { useRole } from "../role-context";
 import { useHR } from "../hr-store";
 import { Badge, Card, Empty } from "../ui";
 import { Button, Field, Input, Modal } from "../forms";
-import { Avatar, STATUS_META, StatusBadge, StageBadge, actorName, canDecide } from "./common";
+import { ApprovalTrail, Avatar, STATUS_META, StatusBadge, StageBadge } from "./common";
+import { useActor } from "../crm/common";
+import { canActOn } from "@/lib/approvals";
 import { addDays, dateRange, fmtDate, fmtHours, fmtTime, hoursBetween, monthDays, parseYmd } from "@/lib/dates";
 import { OFFICE_POLICY } from "@/lib/policy";
-import type { DayStatus, LeaveRequest } from "@/lib/hr-types";
+import type { DayStatus, LeaveRequest, RequestStage } from "@/lib/hr-types";
 
 type HR = NonNullable<ReturnType<typeof useHR>>;
 
@@ -24,10 +26,11 @@ export function leaveDays(hr: HR, l: LeaveRequest) {
 /* ------------------------------ Daily sheet ------------------------------ */
 
 export function DailySheet({ hr }: { hr: HR }) {
-  const { role } = useRole();
+  const { can, inScope, me } = useActor();
+  const canEditPunch = can("hrm/attendance", 3);
   const [date, setDate] = useState(hr.today);
   const [editing, setEditing] = useState<{ id: string; in: string; out: string } | null>(null);
-  const active = hr.employees.filter((e) => e.filingStatus === "Active" && e.joiningDate <= date);
+  const active = hr.employees.filter((e) => e.filingStatus === "Active" && e.joiningDate <= date && inScope("hrm/attendance", [e.id]));
   const rows = active.map((e) => ({ e, p: hr.punchOf(e.id, date), s: hr.statusOf(e.id, date) }));
   const counts = (["present", "late", "leave", "absent"] as DayStatus[]).map((s) => [s, rows.filter((r) => r.s === s).length] as const);
   const isToday = date === hr.today;
@@ -66,7 +69,7 @@ export function DailySheet({ hr }: { hr: HR }) {
                 </div>
               </div>
               <StatusBadge status={s} today={isToday} />
-              {role === "superadmin" && (
+              {canEditPunch && (
                 <button
                   className="grid h-9 w-9 place-items-center rounded-full text-slate-400 active:bg-navy-50" aria-label={`Edit ${e.name}`}
                   onClick={() => setEditing({ id: e.id, in: p?.checkIn ?? "", out: p?.checkOut ?? "" })}
@@ -86,7 +89,7 @@ export function DailySheet({ hr }: { hr: HR }) {
                 <th className="px-4 py-2.5 font-medium">Hours</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
                 <th className="px-4 py-2.5 font-medium">Note</th>
-                {role === "superadmin" && <th />}
+                {canEditPunch && <th />}
               </tr>
             </thead>
             <tbody className="divide-y divide-navy-50">
@@ -108,7 +111,7 @@ export function DailySheet({ hr }: { hr: HR }) {
                   <td className="tabular px-4 py-2 text-slate-700">{fmtHours(hoursBetween(p?.checkIn, p?.checkOut))}</td>
                   <td className="px-4 py-2"><StatusBadge status={s} today={isToday} /></td>
                   <td className="max-w-48 truncate px-4 py-2 text-xs text-slate-400">{p?.editedBy ? `Edited by ${p.editedBy}` : ""}</td>
-                  {role === "superadmin" && (
+                  {canEditPunch && (
                     <td className="px-2">
                       <button
                         className="text-slate-400 hover:text-brand-600" aria-label={`Edit ${e.name}`}
@@ -131,7 +134,7 @@ export function DailySheet({ hr }: { hr: HR }) {
             <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
             <Button
               disabled={!!editing.in && !!editing.out && editing.out <= editing.in}
-              onClick={() => { hr.setPunch(editing.id, date, editing.in || undefined, editing.out || undefined, actorName(role)); setEditing(null); }}
+              onClick={() => { hr.setPunch(editing.id, date, editing.in || undefined, editing.out || undefined, hr.nameOf(me)); setEditing(null); }}
             >Save</Button>
           </>}
         >
@@ -151,13 +154,14 @@ export function DailySheet({ hr }: { hr: HR }) {
 /* ---------------------------- Monthly summary ---------------------------- */
 
 export function MonthlySummary({ hr }: { hr: HR }) {
+  const { inScope } = useActor();
   const t = parseYmd(hr.today);
   const [ym, setYm] = useState({ y: t.getFullYear(), m: t.getMonth() });
   const days = monthDays(ym.y, ym.m);
   const shift = (n: number) => { const d = new Date(ym.y, ym.m + n, 1); setYm({ y: d.getFullYear(), m: d.getMonth() }); };
   const isCurrent = ym.y === t.getFullYear() && ym.m === t.getMonth();
   const workingDays = days.filter((d) => d <= hr.today && !OFFICE_POLICY.weeklyOff.includes(parseYmd(d).getDay()) && !hr.holidays.some((h) => h.date === d)).length;
-  const active = hr.employees.filter((e) => e.filingStatus === "Active");
+  const active = hr.employees.filter((e) => e.filingStatus === "Active" && inScope("hrm/attendance", [e.id]));
 
   return (
     <>
@@ -195,7 +199,7 @@ export function MonthlySummary({ hr }: { hr: HR }) {
                 return (
                   <tr key={e.id} className="hover:bg-navy-50/50">
                     <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-4 py-2 font-medium text-navy-900">
-                      <Link href={`/hrm/employees/${e.id}`}>{e.name}</Link>
+                      <Link href={`/hrm/attendance/report/${e.id}?m=${ym.y}-${String(ym.m + 1).padStart(2, "0")}`} className="hover:text-brand-600" title="Open printable report">{e.name}</Link>
                     </td>
                     <td className="px-2 py-2">
                       <div className="flex gap-[2px]">
@@ -223,101 +227,151 @@ export function MonthlySummary({ hr }: { hr: HR }) {
 
 /* ------------------------------- Requests -------------------------------- */
 
-function DecisionButtons({ stage, onDecide }: { stage: LeaveRequest["stage"]; onDecide: (d: "approve" | "reject" | "forward") => void }) {
-  const { role } = useRole();
-  if (!canDecide(role, stage)) return null;
+type ReqFilter = "mine" | "pending" | "all";
+
+function useRequestTools(hr: HR) {
+  const r = useRole();
+  const a = useActor();
+  const who = { id: r.me, panel: r.role, canApprove: r.canApprove };
+  const canAct = (stage: RequestStage, employeeId: string) =>
+    canActOn(stage, who, { id: employeeId, supervisorId: hr.employee(employeeId)?.supervisorId });
+  // Visible: inside attendance scope, or something this person must approve (their team).
+  const visible = (employeeId: string, stage: RequestStage) =>
+    a.inScope("hrm/attendance", [employeeId]) || canAct(stage, employeeId) || hr.employee(employeeId)?.supervisorId === r.me;
+  return { me: r.me, canAct, visible };
+}
+
+function FilterPills({ value, onChange, counts }: { value: ReqFilter; onChange: (v: ReqFilter) => void; counts: Record<ReqFilter, number> }) {
+  const items: { id: ReqFilter; label: string }[] = [
+    { id: "mine", label: "Waiting for me" }, { id: "pending", label: "All pending" }, { id: "all", label: "All requests" },
+  ];
   return (
-    <div className="flex shrink-0 gap-1.5">
-      <Button size="sm" variant="secondary" onClick={() => onDecide("reject")}>Reject</Button>
-      {role === "admin" && <Button size="sm" variant="secondary" onClick={() => onDecide("forward")}>Forward</Button>}
-      <Button size="sm" onClick={() => onDecide("approve")}>Approve</Button>
+    <div className="mb-3 flex flex-wrap gap-2 print:hidden">
+      {items.map((i) => (
+        <button key={i.id} onClick={() => onChange(i.id)}
+          className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${value === i.id ? "bg-navy-900 text-white" : "bg-white text-navy-700/75 ring-1 ring-navy-100"}`}>
+          {i.label}<span className={`rounded-full px-1.5 text-[10px] font-bold ${value === i.id ? "bg-white/20" : "bg-navy-50"}`}>{counts[i.id]}</span>
+        </button>
+      ))}
     </div>
   );
 }
 
+function DecisionButtons({ show, onApprove, onReject }: { show: boolean; onApprove: () => void; onReject: () => void }) {
+  if (!show) return null;
+  return (
+    <div className="flex shrink-0 gap-1.5 print:hidden">
+      <Button size="sm" variant="secondary" onClick={onReject}>Reject</Button>
+      <Button size="sm" onClick={onApprove}>Approve</Button>
+    </div>
+  );
+}
+
+function RejectModal({ onClose, onReject }: { onClose: () => void; onReject: (note: string) => void }) {
+  const [note, setNote] = useState("");
+  return (
+    <Modal title="Reject request" onClose={onClose} footer={<>
+      <Button variant="secondary" onClick={onClose}>Cancel</Button>
+      <Button variant="danger" onClick={() => onReject(note.trim())}>Reject</Button>
+    </>}>
+      <Field label="Reason (the employee will see this)"><Input value={note} placeholder="e.g. Month-end targets" onChange={(e) => setNote(e.target.value)} /></Field>
+    </Modal>
+  );
+}
+
 export function LeaveRequests({ hr }: { hr: HR }) {
-  const { role } = useRole();
-  const [show, setShow] = useState<"pending" | "all">("pending");
-  const list = hr.leaves.filter((l) => show === "all" || l.stage === "pending_l1" || l.stage === "pending_l2");
+  const { me, canAct, visible } = useRequestTools(hr);
+  const [show, setShow] = useState<ReqFilter>("mine");
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const all = hr.leaves.filter((l) => visible(l.employeeId, l.stage));
+  const pending = all.filter((l) => l.stage.startsWith("pending"));
+  const mine = pending.filter((l) => canAct(l.stage, l.employeeId));
+  const list = show === "mine" ? mine : show === "pending" ? pending : all;
   return (
     <>
-      <div className="mb-3 flex gap-1 text-xs">
-        {(["pending", "all"] as const).map((s) => (
-          <button key={s} onClick={() => setShow(s)} className={`rounded-md px-2.5 py-1 font-medium ${show === s ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
-            {s === "pending" ? "Pending" : "All requests"}
-          </button>
-        ))}
-      </div>
-      <Card bodyClass="px-5 py-1">
-        {list.length === 0 ? <Empty>No pending leave requests</Empty> : (
+      <FilterPills value={show} onChange={setShow} counts={{ mine: mine.length, pending: pending.length, all: all.length }} />
+      <Card bodyClass="px-4 py-1 sm:px-5">
+        {list.length === 0 ? <Empty>{show === "mine" ? "Nothing is waiting for your approval" : "No leave requests"}</Empty> : (
           <ul className="divide-y divide-navy-50">
             {list.map((l) => {
               const e = hr.employee(l.employeeId);
               const used = l.type !== "Short Leave" ? hr.leaveUsed(l.employeeId, l.type, parseYmd(l.from).getFullYear()) : 0;
+              const days = leaveDays(hr, l);
               return (
                 <li key={l.id} className="flex flex-wrap items-center gap-3 py-3">
-                  <Avatar name={e?.name ?? "?"} src={e?.picture} size={32} />
+                  <Avatar name={e?.name ?? "?"} src={e?.picture} size={34} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[13px] font-medium text-navy-900">{e?.name}</span>
+                      <span className="text-[13px] font-semibold text-navy-900">{e?.name}</span>
                       <Badge color="brand">{l.type}</Badge>
                       <StageBadge stage={l.stage} />
                     </div>
                     <div className="mt-0.5 text-[13px] text-slate-700">
                       {l.type === "Short Leave"
                         ? `${fmtDate(l.from)} · ${l.hours}`
-                        : `${fmtDate(l.from)}${l.to !== l.from ? ` – ${fmtDate(l.to)}` : ""} · ${leaveDays(hr, l)} working day${leaveDays(hr, l) === 1 ? "" : "s"}`}
+                        : `${fmtDate(l.from)}${l.to !== l.from ? ` – ${fmtDate(l.to)}` : ""} · ${days} working day${days === 1 ? "" : "s"}`}
                       <span className="text-slate-500"> · {l.reason}</span>
                     </div>
-                    <div className="text-xs text-slate-400">
-                      Submitted {fmtDate(l.submittedAt)}
+                    <div className="mt-1"><ApprovalTrail path={l.path} trail={l.trail} stage={l.stage} nameOf={hr.nameOf} /></div>
+                    <div className="mt-0.5 text-xs text-slate-400">
+                      Sent {fmtDate(l.submittedAt)}
                       {l.type !== "Short Leave" && ` · ${used} of ${OFFICE_POLICY.leaveEntitlement[l.type]} ${l.type.toLowerCase()} days used this year`}
-                      {l.decidedBy && ` · by ${l.decidedBy}`}
                     </div>
                   </div>
-                  <DecisionButtons stage={l.stage} onDecide={(d) => hr.decideLeave(l.id, d, actorName(role))} />
+                  <DecisionButtons show={canAct(l.stage, l.employeeId)} onApprove={() => hr.decideLeave(l.id, "approve", me)} onReject={() => setRejecting(l.id)} />
                 </li>
               );
             })}
           </ul>
         )}
       </Card>
-      {role === "admin" && <p className="mt-2 text-xs text-slate-400">Approve routine leaves yourself, or Forward to the Super Admin for a final decision.</p>}
+      <p className="mt-2 text-xs text-slate-400 print:hidden">Each request goes Supervisor → Admin → Super Admin (set in Office Policy). People without a supervisor start at Admin.</p>
+      {rejecting && <RejectModal onClose={() => setRejecting(null)} onReject={(note) => { hr.decideLeave(rejecting, "reject", me, note); setRejecting(null); }} />}
     </>
   );
 }
 
 export function CorrectionRequests({ hr }: { hr: HR }) {
-  const { role } = useRole();
-  const list = [...hr.corrections].sort((a, b) => Number(b.stage.startsWith("pending")) - Number(a.stage.startsWith("pending")));
+  const { me, canAct, visible } = useRequestTools(hr);
+  const [show, setShow] = useState<ReqFilter>("mine");
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const all = hr.corrections.filter((c) => visible(c.employeeId, c.stage));
+  const pending = all.filter((c) => c.stage.startsWith("pending"));
+  const mine = pending.filter((c) => canAct(c.stage, c.employeeId));
+  const list = show === "mine" ? mine : show === "pending" ? pending : all;
   return (
-    <Card bodyClass="px-5 py-1">
-      {list.length === 0 ? <Empty>No correction requests</Empty> : (
-        <ul className="divide-y divide-navy-50">
-          {list.map((c) => {
-            const p = hr.punchOf(c.employeeId, c.date);
-            return (
-              <li key={c.id} className="flex flex-wrap items-center gap-3 py-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[13px] font-medium text-navy-900">{hr.nameOf(c.employeeId)}</span>
-                    <span className="text-xs text-slate-500">{fmtDate(c.date, { weekday: "short", day: "numeric", month: "short" })}</span>
-                    <StageBadge stage={c.stage} />
+    <>
+      <FilterPills value={show} onChange={setShow} counts={{ mine: mine.length, pending: pending.length, all: all.length }} />
+      <Card bodyClass="px-4 py-1 sm:px-5">
+        {list.length === 0 ? <Empty>{show === "mine" ? "Nothing is waiting for your approval" : "No correction requests"}</Empty> : (
+          <ul className="divide-y divide-navy-50">
+            {list.map((c) => {
+              const p = hr.punchOf(c.employeeId, c.date);
+              return (
+                <li key={c.id} className="flex flex-wrap items-center gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[13px] font-semibold text-navy-900">{hr.nameOf(c.employeeId)}</span>
+                      <span className="text-xs text-slate-500">{fmtDate(c.date, { weekday: "short", day: "numeric", month: "short" })}</span>
+                      <StageBadge stage={c.stage} />
+                    </div>
+                    <div className="mt-0.5 text-[13px] text-slate-700">
+                      Recorded: in {fmtTime(p?.checkIn)}, out {fmtTime(p?.checkOut)} → Requested:
+                      {c.checkIn && <> in <b>{fmtTime(c.checkIn)}</b></>}
+                      {c.checkOut && <> out <b>{fmtTime(c.checkOut)}</b></>}
+                    </div>
+                    <div className="text-xs text-slate-500">{c.reason}</div>
+                    <div className="mt-1"><ApprovalTrail path={c.path} trail={c.trail} stage={c.stage} nameOf={hr.nameOf} /></div>
                   </div>
-                  <div className="mt-0.5 text-[13px] text-slate-700">
-                    Recorded: in {fmtTime(p?.checkIn)}, out {fmtTime(p?.checkOut)} → Requested:
-                    {c.checkIn && <> in <b>{fmtTime(c.checkIn)}</b></>}
-                    {c.checkOut && <> out <b>{fmtTime(c.checkOut)}</b></>}
-                  </div>
-                  <div className="text-xs text-slate-500">{c.reason}{c.decidedBy && ` · by ${c.decidedBy}`}</div>
-                </div>
-                <DecisionButtons stage={c.stage} onDecide={(d) => hr.decideCorrection(c.id, d, actorName(role))} />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Card>
+                  <DecisionButtons show={canAct(c.stage, c.employeeId)} onApprove={() => hr.decideCorrection(c.id, "approve", me)} onReject={() => setRejecting(c.id)} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+      {rejecting && <RejectModal onClose={() => setRejecting(null)} onReject={(note) => { hr.decideCorrection(rejecting, "reject", me, note); setRejecting(null); }} />}
+    </>
   );
 }
 

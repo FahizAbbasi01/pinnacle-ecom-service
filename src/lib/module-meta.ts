@@ -72,6 +72,15 @@ export const MODULE_HELP: Record<string, { all?: string } & Partial<Record<Role,
     all: "All staff. Tap a name to see or edit their details and documents.",
     employee: "Your details. To change your phone or address, tap “Request a change”.",
   },
+  "crm/services": {
+    all: "The approved price list. Use these rates in every quotation and invoice.",
+  },
+  "settings/roles": {
+    all: "Choose what each employee can see and do. Pick a profile, then customise one person if needed.",
+  },
+  "settings/policy": {
+    all: "The office rules. Change anything, check the salary preview, then tap “Save changes”.",
+  },
   "hrm/attendance": {
     all: "Who came, who was late and who is on leave. Leave and correction requests wait for you here.",
     employee: "Check in when you arrive and check out when you leave. Apply for leave here too.",

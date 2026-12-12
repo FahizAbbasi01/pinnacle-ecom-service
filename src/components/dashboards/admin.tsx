@@ -5,34 +5,38 @@ import { Phone, MessageCircle, Clock } from "lucide-react";
 import {
   getAttendanceToday, getApprovals, getFollowUpsToday, getOpenTickets, getTasks, getVisitorsToday, employeeName,
 } from "@/lib/data";
-import { OFFICE_POLICY } from "@/lib/policy";
+import { shiftText } from "@/lib/policy";
 import { countdown, dateShort, greeting, time } from "@/lib/format";
 import { Badge, Card, Empty, Hero, HeroStat } from "../ui";
 import { ApprovalList, AttendanceSnapshot, NotInOfficeList, TicketList, withSla } from "../widgets";
 import { useHR } from "../hr-store";
+import { useRole } from "../role-context";
 import { useCRM } from "../crm-store";
 import { crmFollowUpsToday, crmOpenTickets, crmVisitorsToday } from "../crm/dashboard-feed";
 import { approvalsFeed, decideFromFeed, todayAttendance } from "../hr/dashboard-feed";
 
 export function AdminDashboard({ now }: { now: Date }) {
   const hr = useHR();
+  const r = useRole();
+  const who = { id: r.me, panel: r.role, canApprove: r.canApprove };
+  const first = (hr?.nameOf(r.me) ?? "").split(" ")[0];
   const crm = useCRM();
   const attendance = hr ? todayAttendance(hr) : getAttendanceToday(now);
   const followUps = crm ? crmFollowUpsToday(crm) : getFollowUpsToday(now);
   const tickets = crm ? crmOpenTickets(crm) : getOpenTickets(now);
   const visitors = crm ? crmVisitorsToday(crm) : getVisitorsToday(now);
-  const approvals = (hr ? approvalsFeed(hr, now) : getApprovals(now)).filter((a) => a.stage === "pending_l1");
+  const approvals = (hr ? approvalsFeed(hr, now, who) : getApprovals(now)).filter((a) => a.mine);
   const overdueTasks = getTasks(now).filter((t) => t.status !== "completed" && t.dueAt < now);
 
   const pendingFU = followUps.filter((f) => !f.done);
   const breached = withSla(tickets, now, crm?.sla).filter((t) => t.cd.overdue).length;
   const inside = visitors.filter((v) => !v.timeOut).length;
-  const shift = `${OFFICE_POLICY.shiftStart.h}:00 AM – 5:30 PM, Mon–Sat`;
+  const shift = shiftText();
 
   return (
     <>
       <Hero
-        title={`${greeting(now)}, Sana`}
+        title={`${greeting(now)}, ${first}`}
         subtitle={`Daily operations · ${now.toLocaleDateString("en-PK", { weekday: "long", day: "numeric", month: "long" })}`}
         right={<span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/15"><Clock size={12} /> Shift {shift}</span>}
       >
@@ -102,7 +106,7 @@ export function AdminDashboard({ now }: { now: Date }) {
         </Card>
 
         <Card title="Approvals & alerts" action={{ label: "Approvals", href: "/hrm/approvals" }}>
-          <ApprovalList items={approvals} actionLabel="Approve" allowForward onDecide={(id, d) => !!hr && decideFromFeed(hr, id, d, "Sana Malik")} />
+          <ApprovalList items={approvals} actionLabel="Approve" onDecide={(id, d) => !!hr && decideFromFeed(hr, id, d, r.me)} />
           <div className="mt-3 border-t border-navy-50 pt-3">
             <div className="mb-1 text-xs font-medium text-slate-500">Overdue tasks</div>
             {overdueTasks.length === 0 ? (

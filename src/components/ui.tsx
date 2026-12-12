@@ -47,7 +47,7 @@ export function PageHeader({ title, subtitle, right }: { title: string; subtitle
   const tone = TONE[(slug && MODULE_TONE[slug]) || "teal"];
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5 print:hidden">
         <div className="flex min-w-0 items-center gap-3">
           {Icon && (
             <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl shadow-sm ${tone.solid}`}>
@@ -59,9 +59,9 @@ export function PageHeader({ title, subtitle, right }: { title: string; subtitle
             {subtitle && <p className="mt-0.5 text-sm text-navy-700/60">{subtitle}</p>}
           </div>
         </div>
-        {right}
+        {right && <div className="print:hidden">{right}</div>}
       </div>
-      {slug && <HelpTip slug={slug} />}
+      {slug && <div className="print:hidden"><HelpTip slug={slug} /></div>}
     </>
   );
 }

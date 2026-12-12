@@ -14,32 +14,35 @@ import type { Role } from "@/lib/roles";
 import { TONE, type Tone } from "@/lib/module-meta";
 import { useRole } from "./role-context";
 
-type Action = { label: string; hint: string; href: string; icon: LucideIcon; tone: Tone };
+type Action = { label: string; hint: string; href: string; icon: LucideIcon; tone: Tone; need?: [string, number] };
 
 export const QUICK_ACTIONS: Record<Role, Action[]> = {
   employee: [
     { label: "Check in / out", hint: "Mark your attendance", href: "/hrm/attendance", icon: LogIn, tone: "emerald" },
     { label: "Apply for leave", hint: "Casual, sick or short", href: "/hrm/attendance?leave=1", icon: CalendarPlus, tone: "sky" },
-    { label: "Add a lead", hint: "A new possible customer", href: "/crm/leads?new=1", icon: Target, tone: "violet" },
-    { label: "Log a call", hint: "After talking to a client", href: "/crm/calls-chats?new=1", icon: PhoneCall, tone: "teal" },
-    { label: "My complaints", hint: "Fix the red ones first", href: "/crm/complaints", icon: MessageSquareWarning, tone: "rose" },
+    { label: "Visitor IN", hint: "Someone arrived at office", href: "/crm/visitors?new=1", icon: DoorOpen, tone: "amber", need: ["crm/visitors", 2] },
+    { label: "Add a lead", hint: "A new possible customer", href: "/crm/leads?new=1", icon: Target, tone: "violet", need: ["crm/leads", 2] },
+    { label: "Log a call", hint: "After talking to a client", href: "/crm/calls-chats?new=1", icon: PhoneCall, tone: "teal", need: ["crm/calls-chats", 2] },
+    { label: "My complaints", hint: "Fix the red ones first", href: "/crm/complaints", icon: MessageSquareWarning, tone: "rose", need: ["crm/complaints", 1] },
+    { label: "Add client", hint: "New customer profile", href: "/crm/clients?new=1", icon: Contact, tone: "sky", need: ["crm/clients", 2] },
     { label: "Fix my attendance", hint: "Forgot to check in/out", href: "/hrm/attendance?fix=1", icon: Wrench, tone: "amber" },
   ],
+
   admin: [
-    { label: "Add a lead", hint: "A new possible customer", href: "/crm/leads?new=1", icon: Target, tone: "violet" },
-    { label: "New complaint", hint: "Complaint, query or request", href: "/crm/complaints?new=1", icon: MessageSquareWarning, tone: "rose" },
-    { label: "Visitor IN", hint: "Someone arrived at office", href: "/crm/visitors?new=1", icon: DoorOpen, tone: "amber" },
-    { label: "Log a call", hint: "After talking to a client", href: "/crm/calls-chats?new=1", icon: PhoneCall, tone: "teal" },
+    { label: "Add a lead", hint: "A new possible customer", href: "/crm/leads?new=1", icon: Target, tone: "violet", need: ["crm/leads", 2] },
+    { label: "New complaint", hint: "Complaint, query or request", href: "/crm/complaints?new=1", icon: MessageSquareWarning, tone: "rose", need: ["crm/complaints", 2] },
+    { label: "Visitor IN", hint: "Someone arrived at office", href: "/crm/visitors?new=1", icon: DoorOpen, tone: "amber", need: ["crm/visitors", 2] },
+    { label: "Log a call", hint: "After talking to a client", href: "/crm/calls-chats?new=1", icon: PhoneCall, tone: "teal", need: ["crm/calls-chats", 2] },
     { label: "Leave requests", hint: "Approve or reject", href: "/hrm/attendance?tab=leaves", icon: CheckCheck, tone: "emerald" },
-    { label: "Add employee", hint: "New staff member", href: "/hrm/employees/new", icon: UserPlus, tone: "blue" },
+    { label: "Add employee", hint: "New staff member", href: "/hrm/employees/new", icon: UserPlus, tone: "blue", need: ["hrm/employees", 2] },
   ],
   superadmin: [
     { label: "Leave requests", hint: "Final approvals", href: "/hrm/attendance?tab=leaves", icon: CheckCheck, tone: "emerald" },
-    { label: "Late complaints", hint: "Past their deadline", href: "/crm/complaints?view=overdue", icon: MessageSquareWarning, tone: "rose" },
+    { label: "Late complaints", hint: "Past their deadline", href: "/crm/complaints?view=overdue", icon: MessageSquareWarning, tone: "rose", need: ["crm/complaints", 1] },
     { label: "Today's attendance", hint: "Who is in, who is late", href: "/hrm/attendance", icon: CalendarCheck, tone: "teal" },
-    { label: "Add a lead", hint: "A new possible customer", href: "/crm/leads?new=1", icon: Target, tone: "violet" },
-    { label: "Add client", hint: "New customer profile", href: "/crm/clients?new=1", icon: Contact, tone: "sky" },
-    { label: "Add employee", hint: "New staff member", href: "/hrm/employees/new", icon: UserPlus, tone: "blue" },
+    { label: "Add a lead", hint: "A new possible customer", href: "/crm/leads?new=1", icon: Target, tone: "violet", need: ["crm/leads", 2] },
+    { label: "Add client", hint: "New customer profile", href: "/crm/clients?new=1", icon: Contact, tone: "sky", need: ["crm/clients", 2] },
+    { label: "Add employee", hint: "New staff member", href: "/hrm/employees/new", icon: UserPlus, tone: "blue", need: ["hrm/employees", 2] },
   ],
 };
 
@@ -69,13 +72,23 @@ export function ActionTile({ a, onClick, row = false }: { a: Action; onClick?: (
   );
 }
 
+/** Quick actions this person may use: an action needing a module they can't use is left out. */
+export function visibleActions(role: Role, can: (slug: string, level?: 0 | 1 | 2 | 3) => boolean, perm: (slug: string) => { scope: string }) {
+  // Staff in other panels (e.g. a Supervisor) get the employee set plus team approvals.
+  const list = QUICK_ACTIONS[role].filter((a) => !a.need || can(a.need[0], a.need[1] as 0 | 1 | 2 | 3));
+  if (role === "employee" && perm("hrm/attendance").scope !== "own") {
+    list.splice(2, 0, { label: "Team leave requests", hint: "Approve or reject", href: "/hrm/attendance?tab=leaves", icon: CheckCheck, tone: "emerald" });
+  }
+  return list.slice(0, 6);
+}
+
 export function QuickActions() {
-  const { role } = useRole();
+  const { role, can, perm } = useRole();
   return (
     <section className="mb-5">
       <h2 className="mb-2.5 text-sm font-bold text-navy-900">What do you want to do?</h2>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
-        {QUICK_ACTIONS[role].map((a) => <ActionTile key={a.label} a={a} />)}
+        {visibleActions(role, can, perm).map((a) => <ActionTile key={a.label} a={a} />)}
       </div>
     </section>
   );

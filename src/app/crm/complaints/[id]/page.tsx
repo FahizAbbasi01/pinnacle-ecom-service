@@ -14,18 +14,20 @@ import { fmtDt, dt } from "@/lib/dates";
 export default function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const crm = useCRM();
-  const { me, isStaff, nameOf, employees } = useActor();
+  const { me, nameOf, employees, can, inScope } = useActor();
+  const canUpdate = can("crm/complaints", 2);
+  const isFull = can("crm/complaints", 3);
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<TicketStatus | "">("");
 
   if (!crm) return <Loading />;
   const t = crm.ticket(id);
   if (!t) return <Card><Empty>Ticket not found. <Link href="/crm/complaints" className="text-brand-600">Back</Link></Empty></Card>;
-  if (isStaff && t.assigneeId !== me) return <Card><div className="flex flex-col items-center py-12 text-sm text-slate-600"><Lock className="mb-2 text-slate-300" />This ticket is assigned to someone else.</div></Card>;
+  if (!inScope("crm/complaints", [t.assigneeId])) return <Card><div className="flex flex-col items-center py-12 text-sm text-slate-600"><Lock className="mb-2 text-slate-300" />This ticket is assigned to someone else.</div></Card>;
 
   const active = t.status === "open" || t.status === "in_progress";
   const staff = employees.filter((e) => ["Support", "Sales", "Operations"].includes(e.department)).map((e) => ({ id: e.id, name: e.name }));
-  const statusOptions: TicketStatus[] = isStaff ? ["in_progress", "resolved"] : ["open", "in_progress", "resolved", "closed"];
+  const statusOptions: TicketStatus[] = !isFull ? ["in_progress", "resolved"] : ["open", "in_progress", "resolved", "closed"];
   const due = crm.ticketDue(t);
 
   const submit = () => {
@@ -35,7 +37,7 @@ export default function TicketPage({ params }: { params: Promise<{ id: string }>
 
   return (
     <>
-      <Link href="/crm/complaints" className="mb-3 flex w-fit items-center gap-1 text-xs font-medium text-navy-700/60 hover:text-navy-900"><ArrowLeft size={13} /> {isStaff ? "My tickets" : "Complaints & queries"}</Link>
+      <Link href="/crm/complaints" className="mb-3 flex w-fit items-center gap-1 text-xs font-medium text-navy-700/60 hover:text-navy-900"><ArrowLeft size={13} /> Complaints & queries</Link>
 
       <div className="mb-4 rounded-2xl border border-navy-100/70 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -62,7 +64,7 @@ export default function TicketPage({ params }: { params: Promise<{ id: string }>
           </div>
           <div>
             <div className="text-xs font-semibold text-navy-700/60">Assigned to</div>
-            {isStaff ? <div className="text-sm font-bold text-navy-900">{nameOf(t.assigneeId)}</div> : (
+            {!isFull ? <div className="text-sm font-bold text-navy-900">{nameOf(t.assigneeId)}</div> : (
               <PersonSelect value={t.assigneeId} people={staff} className="mt-0.5"
                 onChange={(v) => { crm.addTicketNote(t.id, { byId: me, text: `Reassigned from ${nameOf(t.assigneeId)} to ${nameOf(v)}` }); crm.updateTicket(t.id, { assigneeId: v }); }} />
             )}
@@ -79,7 +81,7 @@ export default function TicketPage({ params }: { params: Promise<{ id: string }>
                 options={[{ value: "", label: `Keep: ${TICKET_STATUS[t.status].label}` }, ...statusOptions.filter((s) => s !== t.status).map((s) => ({ value: s, label: TICKET_STATUS[s].label }))]} />
             </Field>
             <Button className="w-full" disabled={!note.trim() && !status} onClick={submit}><Send size={14} /> Save update</Button>
-            {!isStaff && active && (
+            {isFull && active && (
               <Button variant="secondary" className="w-full" onClick={() => crm.addTicketNote(t.id, { byId: me, text: "Closed directly by management" }, "closed")}>Close ticket now</Button>
             )}
           </div>

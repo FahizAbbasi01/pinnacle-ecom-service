@@ -15,8 +15,9 @@ import { seedCalls, seedChats, seedClients, seedLeads, seedTickets, seedVisitors
 import { SLA, slaDue, type Priority, type SlaRule } from "@/lib/policy";
 import { dt, parseDt, ymd } from "@/lib/dates";
 import { useRole } from "./role-context";
+import { useOffice } from "./office-store";
 
-const KEY = "pinnacle.crm.v2";
+const KEY = "pinnacle.crm.v3";
 
 type State = {
   clients: Client[];
@@ -92,6 +93,7 @@ const CRMContext = createContext<Ctx | null>(null);
 
 export function CRMProvider({ children }: { children: React.ReactNode }) {
   const { now } = useRole();
+  const office = useOffice();
   const [state, setState] = useState<State | null>(null);
 
   useEffect(() => {
@@ -165,9 +167,16 @@ export function CRMProvider({ children }: { children: React.ReactNode }) {
           auto = { ...auto, nextIndex: (auto.nextIndex + 1) % auto.agentIds.length };
         }
         update((st) => ({ ...st, autoAssign: auto, leads: [{ ...l, id, agentId, status: "new", createdAt: dt(new Date()) }, ...st.leads] }));
+        if (agentId !== byId) office?.notify({ to: agentId, text: `New lead for you: ${l.businessName || l.clientName} (${l.phone}).`, href: `/crm/leads/${id}`, kind: "lead" });
         return id;
       },
-      updateLead: (id, patch) => update((st) => ({ ...st, leads: st.leads.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
+      updateLead: (id, patch) => {
+        const old = s.leads.find((l) => l.id === id);
+        update((st) => ({ ...st, leads: st.leads.map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
+        if (old && patch.agentId && patch.agentId !== old.agentId) {
+          office?.notify({ to: patch.agentId, text: `Lead moved to you: ${old.businessName || old.clientName}.`, href: `/crm/leads/${id}`, kind: "lead" });
+        }
+      },
       logFollowUp: (leadId, f, status, nextAt) => update((st) => ({
         ...st,
         followUps: [...st.followUps, { ...f, id: `F${leadId}-${st.seq}`, leadId }],
@@ -195,15 +204,22 @@ export function CRMProvider({ children }: { children: React.ReactNode }) {
       addTicket: (t) => {
         const id = `T-${Math.max(2000, ...s.tickets.map((x) => Number(x.id.slice(2)) || 0)) + 1}`;
         update((st) => ({ ...st, tickets: [{ ...t, id, createdAt: dt(new Date()), status: "open", notes: [] }, ...st.tickets] }));
+        office?.notify({ to: t.assigneeId, text: `New ${t.type.toLowerCase()} for you (${id}): ${t.subject} – ${t.customerName}.`, href: `/crm/complaints/${id}`, kind: "ticket" });
         return id;
       },
-      updateTicket: (id, patch) => update((st) => ({
+      updateTicket: (id, patch) => {
+        const old = s.tickets.find((t) => t.id === id);
+        if (old && patch.assigneeId && patch.assigneeId !== old.assigneeId) {
+          office?.notify({ to: patch.assigneeId, text: `Ticket ${id} given to you: ${old.subject}.`, href: `/crm/complaints/${id}`, kind: "ticket" });
+        }
+        update((st) => ({
         ...st,
         tickets: st.tickets.map((t) => (t.id === id ? {
           ...t, ...patch,
           resolvedAt: patch.status === "resolved" || patch.status === "closed" ? t.resolvedAt ?? dt(new Date()) : patch.status ? undefined : t.resolvedAt,
         } : t)),
-      })),
+        }));
+      },
       addTicketNote: (id, note, status) => update((st) => ({
         ...st,
         tickets: st.tickets.map((t) => (t.id === id ? {
@@ -215,9 +231,12 @@ export function CRMProvider({ children }: { children: React.ReactNode }) {
       })),
       setSla: (p, r) => update((st) => ({ ...st, sla: { ...st.sla, [p]: r } })),
 
-      addVisitor: (v) => update((st) => ({
-        ...st, visitors: [{ ...v, id: nextId("V-", st.visitors, 300), timeIn: v.timeIn ?? dt(new Date()) }, ...st.visitors],
-      })),
+      addVisitor: (v) => {
+        update((st) => ({
+          ...st, visitors: [{ ...v, id: nextId("V-", st.visitors, 300), timeIn: v.timeIn ?? dt(new Date()) }, ...st.visitors],
+        }));
+        office?.notify({ to: v.meetToId, text: `Visitor waiting at reception: ${v.name} – ${v.purpose}.`, href: "/crm/visitors", kind: "visitor" });
+      },
       checkOutVisitor: (id) => update((st) => ({ ...st, visitors: st.visitors.map((v) => (v.id === id ? { ...v, timeOut: dt(new Date()) } : v)) })),
 
       addCall: (c) => update((st) => ({ ...st, calls: [{ ...c, id: nextId("CL-", st.calls, 5000) }, ...st.calls] })),
@@ -228,7 +247,7 @@ export function CRMProvider({ children }: { children: React.ReactNode }) {
         setState(fresh(new Date()));
       },
     };
-  }, [state, now, update]);
+  }, [state, now, update, office]);
 
   return <CRMContext.Provider value={value}>{children}</CRMContext.Provider>;
 }

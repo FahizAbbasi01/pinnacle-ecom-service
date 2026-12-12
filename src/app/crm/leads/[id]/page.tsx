@@ -16,7 +16,9 @@ const ordinal = (n: number) => (n === 1 ? "1st contact" : n === 2 ? "2nd contact
 export default function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const crm = useCRM();
-  const { me, isSA, isStaff, nameOf, employees } = useActor();
+  const { me, nameOf, employees, can, inScope } = useActor();
+  const canLog = can("crm/leads", 2);
+  const isFull = can("crm/leads", 3);
   const router = useRouter();
   const [form, setForm] = useState<{ channel: "Call" | "Chat"; response: string; status: LeadStatus; nextDate: string; nextTime: string } | null>(null);
   const [saved, setSaved] = useState("");
@@ -24,7 +26,7 @@ export default function LeadPage({ params }: { params: Promise<{ id: string }> }
   if (!crm) return <Loading />;
   const l = crm.lead(id);
   if (!l) return <Card><Empty>Lead not found. <Link href="/crm/leads" className="text-brand-600">Back</Link></Empty></Card>;
-  if (isStaff && l.agentId !== me) return <Card><div className="flex flex-col items-center py-12 text-sm text-slate-600"><Lock className="mb-2 text-slate-300" />This lead is assigned to someone else.</div></Card>;
+  if (!inScope("crm/leads", [l.agentId])) return <Card><div className="flex flex-col items-center py-12 text-sm text-slate-600"><Lock className="mb-2 text-slate-300" />This lead is assigned to someone else.</div></Card>;
 
   const logs = crm.followUpsOf(l.id);
   const closed = l.status === "converted" || l.status === "lost";
@@ -75,7 +77,7 @@ export default function LeadPage({ params }: { params: Promise<{ id: string }> }
           </div>
           <div>
             <div className="text-xs font-semibold text-navy-700/60">Agent</div>
-            {isSA ? (
+            {isFull ? (
               <PersonSelect value={l.agentId} onChange={(v) => { crm.updateLead(l.id, { agentId: v }); setSaved(`Reassigned to ${nameOf(v)}`); }} people={sales} className="mt-0.5" />
             ) : <div className="text-sm font-bold text-navy-900">{nameOf(l.agentId)}</div>}
           </div>
@@ -83,7 +85,7 @@ export default function LeadPage({ params }: { params: Promise<{ id: string }> }
             <div className="text-xs font-semibold text-navy-700/60">Client profile</div>
             {l.clientId ? <Link href={`/crm/clients/${l.clientId}`} className="text-sm font-bold text-brand-600">Open client →</Link>
               : closed ? <div className="text-sm text-slate-400">—</div>
-              : !isStaff ? <button className="text-sm font-bold text-brand-600" onClick={() => { const cid = crm.convertLead(l.id); router.push(`/crm/clients/${cid}`); }}>Convert to client →</button>
+              : canLog ? <button className="text-sm font-bold text-brand-600" onClick={() => { const cid = crm.convertLead(l.id); router.push(`/crm/clients/${cid}`); }}>Convert to client →</button>
               : <div className="text-sm text-slate-400">Created on conversion</div>}
           </div>
         </div>
@@ -91,7 +93,9 @@ export default function LeadPage({ params }: { params: Promise<{ id: string }> }
 
       <div className="grid gap-4 lg:grid-cols-5">
         <Card title="Log a call or chat" className="lg:col-span-2">
-          {closed ? (
+          {!canLog ? (
+            <div className="text-[13px] text-slate-500">You can view this lead. Adding calls and chats needs “Add &amp; edit” access.</div>
+          ) : closed ? (
             <div className="text-[13px] text-slate-500">This lead is {LEAD_STATUS[l.status].label.toLowerCase()}. <button className="font-semibold text-brand-600" onClick={() => crm.updateLead(l.id, { status: "follow_up", nextFollowUpAt: `${addDays(crm.today, 1)}T11:00` })}>Re-open</button></div>
           ) : (
             <div className="space-y-3">

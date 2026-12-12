@@ -16,14 +16,17 @@ const CH_ICON = { WhatsApp: MessageCircle, "Web chat": Globe, Email: Mail };
 
 export default function CallsChatsPage() {
   const crm = useCRM();
-  const { me, isSA, isStaff, nameOf, employees } = useActor();
+  const { me, isSA, nameOf, employees, can, scope, inScope } = useActor();
+  const own = scope("crm/calls-chats") === "own";
+  const canAdd = can("crm/calls-chats", 2);
+  const isFull = can("crm/calls-chats", 3);
   const [tab, setTab] = useState<Tab>("calls");
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("all");
   const [agent, setAgent] = useState("");
   const [range, setRange] = useState<"today" | "7d" | "all">("7d");
   const [adding, setAdding] = useState(false);
-  useQueryAction("new", () => setAdding(true));
+  useQueryAction("new", () => { if (can("crm/calls-chats", 2)) setAdding(true); });
   const [f, setF] = useState({ clientName: "", phone: "", purpose: "", type: "Outgoing" as "Incoming" | "Outgoing", channel: "WhatsApp" as ChatChannel, description: "", at: "" });
 
   const since = useMemo(() => {
@@ -36,7 +39,7 @@ export default function CallsChatsPage() {
 
   const match = (x: { clientName: string; phone: string; purpose: string; description: string; agentId: string; at: string }) => {
     const s = q.trim().toLowerCase();
-    return (!isStaff || x.agentId === me) && (!agent || x.agentId === agent) && (!since || x.at >= since) &&
+    return inScope("crm/calls-chats", [x.agentId]) && (!agent || x.agentId === agent) && (!since || x.at >= since) &&
       (!s || [x.clientName, x.phone, x.purpose, x.description].some((v) => v.toLowerCase().includes(s)));
   };
 
@@ -60,16 +63,16 @@ export default function CallsChatsPage() {
   return (
     <>
       <PageHeader
-        title={isStaff ? "My Calls & Chats" : "Call & Chat Records"}
-        subtitle={isStaff ? `Your extension: ${myExt}` : "Every client call and chat, with the agent recorded automatically"}
+        title={own ? "My Calls & Chats" : "Call & Chat Records"}
+        subtitle={own ? `Your extension: ${myExt}` : "Every client call and chat, with the agent recorded automatically"}
         right={tab !== "extensions" && (
           <div className="flex gap-2">
-            {isSA && <Button variant="secondary" className="hidden sm:inline-flex" onClick={() =>
+            {isFull && <Button variant="secondary" className="hidden sm:inline-flex" onClick={() =>
               tab === "calls"
                 ? downloadCsv(`calls-${crm.today}.csv`, ["Client Name", "Contact no", "Date/Time", "Purpose", "Type", "Extension no", "Call Description", "Caller Agent"], calls.map((c) => [c.clientName, c.phone, c.at.replace("T", " "), c.purpose, c.type, c.extension, c.description, nameOf(c.agentId)]))
                 : downloadCsv(`chats-${crm.today}.csv`, ["Client Name", "Contact no", "Date/Time", "Purpose", "Channel", "Chat Description", "Agent"], chats.map((c) => [c.clientName, c.phone, c.at.replace("T", " "), c.purpose, c.channel, c.description, nameOf(c.agentId)]))
             }><Download size={14} /> Export</Button>}
-            <Button onClick={open}><Plus size={15} /> Log {tab === "calls" ? "call" : "chat"}</Button>
+            {canAdd && <Button onClick={open}><Plus size={15} /> Log {tab === "calls" ? "call" : "chat"}</Button>}
           </div>
         )}
       />
@@ -103,10 +106,10 @@ export default function CallsChatsPage() {
               : [{ id: "all", label: "All", count: chats.length }, ...CHANNELS.map((c) => ({ id: c, label: c }))]} />
           </div>
           <Card bodyClass="p-0">
-            <div className="flex flex-wrap gap-2 border-b border-navy-50 p-3">
+            <div className="flex flex-wrap gap-2 border-b border-navy-50 p-3 print:hidden">
               <SearchInput value={q} onChange={setQ} placeholder="Search client, number, purpose, notes" />
               <Select value={range} onChange={(e) => setRange(e.target.value as typeof range)} options={[{ value: "today", label: "Today" }, { value: "7d", label: "Last 7 days" }, { value: "all", label: "All time" }]} className="!w-auto flex-1 sm:!w-36 sm:flex-none" />
-              {!isStaff && <PersonSelect value={agent} onChange={setAgent} people={people} allLabel="All agents" className="!w-auto flex-1 sm:!w-44 sm:flex-none" />}
+              {!own && <PersonSelect value={agent} onChange={setAgent} people={people} allLabel="All agents" className="!w-auto flex-1 sm:!w-44 sm:flex-none" />}
             </div>
             {tab === "calls" ? (
               calls.length === 0 ? <Empty>No calls</Empty> : (

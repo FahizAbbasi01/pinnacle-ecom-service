@@ -49,3 +49,18 @@ html, body {
 @media (max-width: 639px) {
   input, select, textarea { font-size: 16px !important; }
 }
+
+/* ---------- Printing / Save as PDF ---------- */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body { background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  section, .shadow-sm, .shadow-md, .shadow-lg { box-shadow: none !important; }
+  li, tr { break-inside: avoid; }
+  /* No buttons on paper – except filter pills, which show which list was printed */
+  button:not([data-keep]) { display: none !important; }
+  select, input[type="search"] { display: none !important; }
+  a { text-decoration: none !important; color: inherit !important; }
+  .fixed { position: static !important; }
+  [aria-label="Quick actions"], [role="dialog"] { display: none !important; }
+}

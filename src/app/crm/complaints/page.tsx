@@ -19,7 +19,9 @@ const TYPES: TicketType[] = ["Complain", "Query", "Request"];
 
 export default function ComplaintsPage() {
   const crm = useCRM();
-  const { me, isSA, isStaff, nameOf, employees } = useActor();
+  const { me, isSA, nameOf, employees, can, scope, inScope, myDept } = useActor();
+  const own = scope("crm/complaints") === "own";
+  const canAdd = can("crm/complaints", 2);
   const router = useRouter();
   const [view, setView] = useState<View>("active");
   const [q, setQ] = useState("");
@@ -29,11 +31,13 @@ export default function ComplaintsPage() {
   const [adding, setAdding] = useState(false);
   const [slaOpen, setSlaOpen] = useState(false);
   const [tried, setTried] = useState(false);
-  useQueryAction("new", () => { setTried(false); setAdding(true); });
+  useQueryAction("new", () => { if (canAdd) { setTried(false); setAdding(true); } });
   useQueryAction("view", (v) => setView(v as View));
   const [d, setD] = useState({ clientId: "", customerName: "", whatsapp: "", phone: "", type: "Complain" as TicketType, priority: "high" as Priority, subject: "", description: "", assigneeId: "" });
 
-  const base = useMemo(() => (crm ? crm.tickets.filter((t) => !isStaff || t.assigneeId === me) : []), [crm, isStaff, me]);
+  const base = useMemo(() => (crm ? crm.tickets.filter((t) => inScope("crm/complaints", [t.assigneeId])) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [crm, me, own, myDept]);
   const active = (t: (typeof base)[number]) => t.status === "open" || t.status === "in_progress";
 
   const rows = useMemo(() => {
@@ -70,7 +74,7 @@ export default function ComplaintsPage() {
     if (Object.values(errs).some(Boolean)) return;
     const id = crm.addTicket({
       customerName: d.customerName.trim(), whatsapp: d.whatsapp, phone: d.phone || d.whatsapp, clientId: d.clientId || undefined,
-      type: d.type, priority: d.priority, subject: d.subject.trim(), description: d.description.trim(), assigneeId: isStaff ? me : d.assigneeId || me,
+      type: d.type, priority: d.priority, subject: d.subject.trim(), description: d.description.trim(), assigneeId: own ? me : d.assigneeId || me,
     });
     setAdding(false);
     router.push(`/crm/complaints/${id}`);
@@ -79,12 +83,12 @@ export default function ComplaintsPage() {
   return (
     <>
       <PageHeader
-        title={isStaff ? "My Tickets" : "Complaints & Queries"}
+        title={own ? "My Tickets" : "Complaints & Queries"}
         subtitle="Customer complaints, questions and requests – each with a deadline"
         right={
           <div className="flex gap-2">
             {isSA && <Button variant="secondary" onClick={() => setSlaOpen(true)}><Settings2 size={14} /> <span className="hidden sm:inline">Deadline rules</span></Button>}
-            <Button onClick={() => { setTried(false); setAdding(true); }}><Plus size={15} /> New ticket</Button>
+            {canAdd && <Button onClick={() => { setTried(false); setAdding(true); }}><Plus size={15} /> New ticket</Button>}
           </div>
         }
       />
@@ -113,11 +117,11 @@ export default function ComplaintsPage() {
       </div>
 
       <Card bodyClass="p-0">
-        <div className="flex flex-wrap gap-2 border-b border-navy-50 p-3">
+        <div className="flex flex-wrap gap-2 border-b border-navy-50 p-3 print:hidden">
           <SearchInput value={q} onChange={setQ} placeholder="Search ticket #, customer, subject, number" />
           <Select value={type} onChange={(e) => setType(e.target.value)} options={[{ value: "", label: "All types" }, ...TYPES]} className="!w-auto flex-1 sm:!w-36 sm:flex-none" />
           <Select value={prio} onChange={(e) => setPrio(e.target.value)} options={[{ value: "", label: "All priorities" }, ...PRIORITIES.map((p) => ({ value: p, label: SLA[p].label }))]} className="!w-auto flex-1 sm:!w-40 sm:flex-none" />
-          {!isStaff && <PersonSelect value={who} onChange={setWho} people={staff} allLabel="Everyone" className="!w-auto flex-1 sm:!w-40 sm:flex-none" />}
+          {!own && <PersonSelect value={who} onChange={setWho} people={staff} allLabel="Everyone" className="!w-auto flex-1 sm:!w-40 sm:flex-none" />}
         </div>
         {rows.length === 0 ? <Empty>No tickets here</Empty> : (
           <ul className="divide-y divide-navy-50">
@@ -132,7 +136,7 @@ export default function ComplaintsPage() {
                       <Badge color={TICKET_STATUS[t.status].color}>{TICKET_STATUS[t.status].label}</Badge>
                     </div>
                     <div className="mt-1 truncate text-[13px] font-semibold text-navy-900">{t.subject}</div>
-                    <div className="truncate text-xs text-slate-500">{t.customerName}{!isStaff && ` · ${nameOf(t.assigneeId)}`} · {fmtDt(t.createdAt, crm.today)}</div>
+                    <div className="truncate text-xs text-slate-500">{t.customerName}{!own && ` · ${nameOf(t.assigneeId)}`} · {fmtDt(t.createdAt, crm.today)}</div>
                   </div>
                   <SlaTimer t={t} crm={crm} compact />
                 </Link>
@@ -158,7 +162,7 @@ export default function ComplaintsPage() {
             <Field label="Priority" hint={`Must be resolved within ${slaText(d.priority, crm)}`}>
               <Select value={d.priority} onChange={(e) => setD({ ...d, priority: e.target.value as Priority })} options={PRIORITIES.map((p) => ({ value: p, label: `${SLA[p].label} – ${slaText(p, crm)}` }))} />
             </Field>
-            {!isStaff && <Field label="Assign to"><PersonSelect value={d.assigneeId} onChange={(v) => setD({ ...d, assigneeId: v })} people={staff} allLabel={`Me (${nameOf(me)})`} /></Field>}
+            {!own && <Field label="Assign to"><PersonSelect value={d.assigneeId} onChange={(v) => setD({ ...d, assigneeId: v })} people={staff} allLabel={`Me (${nameOf(me)})`} /></Field>}
             <Field label="Subject *" error={tried ? errs.subject : ""} className="sm:col-span-2"><Input value={d.subject} placeholder="e.g. Orders not syncing" onChange={(e) => setD({ ...d, subject: e.target.value })} /></Field>
             <Field label="Details" className="sm:col-span-2"><Textarea rows={3} value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} /></Field>
           </div>

@@ -44,6 +44,8 @@ export interface EmployeeProfile extends Employee {
   basicSalary: number;
   /** When locked, only Super Admin can change the salary. */
   salaryLocked: boolean;
+  /** Supervisor this employee reports to (first approver of leave). */
+  supervisorId?: string;
 }
 
 /** One row per employee per day with punches. Status is worked out from punches, leaves and holidays. */
@@ -60,7 +62,17 @@ export type DayStatus = "present" | "late" | "absent" | "leave" | "holiday" | "o
 
 export type LeaveType = "Casual" | "Sick" | "Annual" | "Short Leave";
 
-export type RequestStage = "pending_l1" | "pending_l2" | "approved" | "rejected";
+/** Waiting for the Supervisor, the Admin or the Super Admin – or finished. */
+export type ApprovalStep = "pending_sup" | "pending_admin" | "pending_sa";
+export type RequestStage = ApprovalStep | "approved" | "rejected";
+
+export interface TrailEntry {
+  step: ApprovalStep;
+  byId: string;
+  at: string;
+  decision: "approved" | "rejected";
+  note?: string;
+}
 
 export interface LeaveRequest {
   id: string;
@@ -73,7 +85,9 @@ export interface LeaveRequest {
   reason: string;
   submittedAt: string;
   stage: RequestStage;
-  decidedBy?: string;
+  /** The approval steps this request must pass, fixed when it was sent. */
+  path: ApprovalStep[];
+  trail: TrailEntry[];
 }
 
 export interface CorrectionRequest {
@@ -85,7 +99,8 @@ export interface CorrectionRequest {
   reason: string;
   submittedAt: string;
   stage: RequestStage;
-  decidedBy?: string;
+  path: ApprovalStep[];
+  trail: TrailEntry[];
 }
 
 export interface ProfileChangeRequest {

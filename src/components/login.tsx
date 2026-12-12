@@ -1,0 +1,82 @@
+"use client";
+
+import { useState } from "react";
+import { Eye, EyeOff, Lock, LogIn, User } from "lucide-react";
+import { useRole } from "./role-context";
+import { DEMO_PASSWORD } from "@/lib/access";
+
+export function LoginPage() {
+  const { login } = useRole();
+  const [userId, setUserId] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userId.trim() || !password) return setError("Enter your User ID and password.");
+    setError(login(userId, password) ?? "");
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col bg-gradient-to-br from-navy-950 via-navy-800 to-brand-700 lg:flex-row">
+      {/* Brand side */}
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden px-6 pb-4 pt-10 lg:p-12">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full border-[40px] border-white/5" />
+        <div className="pointer-events-none absolute -bottom-32 right-0 h-80 w-80 rounded-full border-[30px] border-brand-300/10" />
+        <div className="relative text-center lg:text-left">
+          <div className="mx-auto mb-5 w-fit rounded-3xl bg-white p-5 shadow-2xl lg:mx-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo-full.svg" alt="Pinnacle Ecom Service – Business Development and Consultation" className="h-32 w-auto sm:h-40" />
+          </div>
+          <h1 className="text-2xl font-bold text-white sm:text-3xl">Office Portal</h1>
+          <p className="mt-1 text-sm text-white/70 sm:text-base">CRM &amp; HRM for Pinnacle Ecom Service</p>
+        </div>
+      </div>
+
+      {/* Form side */}
+      <div className="flex flex-1 items-start justify-center px-5 pb-10 lg:items-center lg:bg-white/5 lg:p-12">
+        <form onSubmit={submit} className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl sm:p-8" noValidate>
+          <h2 className="text-xl font-bold text-navy-900">Sign in</h2>
+          <p className="mb-6 mt-1 text-sm text-navy-700/60">Use the User ID given to you by the office.</p>
+
+          <label className="mb-1 block text-xs font-semibold text-navy-700/80" htmlFor="uid">User ID</label>
+          <div className="relative mb-4">
+            <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-700/40" />
+            <input
+              id="uid" autoComplete="username" autoCapitalize="characters" value={userId} placeholder="e.g. PES-007"
+              onChange={(e) => { setUserId(e.target.value); setError(""); }}
+              className="w-full rounded-xl border border-navy-100 py-3 pl-9 pr-3 text-[15px] text-navy-900 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100"
+            />
+          </div>
+
+          <label className="mb-1 block text-xs font-semibold text-navy-700/80" htmlFor="pw">Password</label>
+          <div className="relative mb-2">
+            <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-700/40" />
+            <input
+              id="pw" type={show ? "text" : "password"} autoComplete="current-password" value={password}
+              onChange={(e) => { setPassword(e.target.value); setError(""); }}
+              className="w-full rounded-xl border border-navy-100 py-3 pl-9 pr-11 text-[15px] text-navy-900 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100"
+            />
+            <button type="button" onClick={() => setShow(!show)} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-navy-700/50 hover:bg-navy-50" aria-label={show ? "Hide password" : "Show password"}>
+              {show ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+
+          {error && <div className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-[13px] font-medium text-rose-700">{error}</div>}
+
+          <button type="submit" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 text-[15px] font-bold text-white shadow-lg shadow-brand-900/20 hover:bg-brand-700 active:scale-[0.99]">
+            <LogIn size={17} /> Sign in
+          </button>
+
+          <p className="mt-4 text-center text-xs text-navy-700/60">Forgot your password? Ask the office Admin to reset it.</p>
+
+          <div className="mt-6 rounded-xl bg-amber-50 p-3 text-[11.5px] leading-relaxed text-amber-800 ring-1 ring-amber-100">
+            <b>Demo sign-ins</b> (password <code className="font-mono">{DEMO_PASSWORD}</code>):<br />
+            PES-001 Super Admin · PES-002 Admin · PES-003 Supervisor · PES-007 Sales · PES-012 Support · PES-010 Reception · PES-006 Accounts
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

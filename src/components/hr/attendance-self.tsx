@@ -2,12 +2,13 @@
 
 import { useQueryAction } from "@/components/quick-actions";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, LogIn, LogOut, CheckCircle2, CalendarPlus, Wrench } from "lucide-react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, LogIn, LogOut, CheckCircle2, CalendarPlus, Wrench, Printer } from "lucide-react";
 import { useRole } from "../role-context";
 import { useHR } from "../hr-store";
 import { Card, Empty } from "../ui";
 import { Button, Field, Input, Modal, Select, Textarea } from "../forms";
-import { STATUS_META, StageBadge, StatusBadge } from "./common";
+import { ApprovalTrail, STATUS_META, StageBadge, StatusBadge } from "./common";
 import { leaveDays } from "./attendance-admin";
 import { addDays, fmtDate, fmtHours, fmtTime, hoursBetween, minutesOf, monthDays, parseYmd } from "@/lib/dates";
 import { OFFICE_POLICY } from "@/lib/policy";
@@ -132,7 +133,7 @@ export function MyAttendance({ hr, employeeId }: { hr: HR; employeeId: string })
   const upcomingHolidays = hr.holidays.filter((h) => h.date >= hr.today).slice(0, 4);
 
   // Leave validation
-  const days = lv.type === "Short Leave" ? 0 : leaveDays(hr, { ...lv, id: "", employeeId, submittedAt: "", stage: "pending_l1", hours: "" });
+  const days = lv.type === "Short Leave" ? 0 : leaveDays(hr, { ...lv, id: "", employeeId, submittedAt: "", stage: "pending_admin", path: [], trail: [], hours: "" });
   const remaining = lv.type === "Short Leave" ? Infinity : OFFICE_POLICY.leaveEntitlement[lv.type] - hr.leaveUsed(employeeId, lv.type, year);
   const leaveErr =
     lv.type !== "Short Leave" && lv.to < lv.from ? "End date is before start date"
@@ -172,6 +173,9 @@ export function MyAttendance({ hr, employeeId }: { hr: HR; employeeId: string })
               <Button className="flex-1" onClick={() => setLeaveOpen(true)}><CalendarPlus size={14} /> Apply for leave</Button>
               <Button variant="secondary" className="flex-1" onClick={() => setCorrOpen(true)}><Wrench size={14} /> Fix a punch</Button>
             </div>
+            <Link href={`/hrm/attendance/report/${employeeId}`} className="mt-2 flex items-center justify-center gap-1.5 rounded-xl py-2 text-[13px] font-semibold text-brand-700 hover:bg-brand-50">
+              <Printer size={14} /> Print my monthly report
+            </Link>
           </Card>
         </div>
         <div className="xl:col-span-2"><MonthCalendar hr={hr} employeeId={employeeId} /></div>
@@ -188,6 +192,7 @@ export function MyAttendance({ hr, employeeId }: { hr: HR; employeeId: string })
                     <div className="truncate text-xs text-slate-500">
                       {l.type === "Short Leave" ? `${fmtDate(l.from)} · ${l.hours}` : `${fmtDate(l.from)}${l.to !== l.from ? ` – ${fmtDate(l.to)}` : ""}`} · {l.reason}
                     </div>
+                    <div className="mt-1"><ApprovalTrail path={l.path} trail={l.trail} stage={l.stage} nameOf={hr.nameOf} /></div>
                   </div>
                   <StageBadge stage={l.stage} />
                 </li>

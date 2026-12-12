@@ -1,8 +1,8 @@
 "use client";
 
 import { initials } from "@/lib/format";
-import type { DayStatus, RequestStage } from "@/lib/hr-types";
-import { ROLES, type Role } from "@/lib/roles";
+import type { ApprovalStep, DayStatus, RequestStage, TrailEntry } from "@/lib/hr-types";
+import { STEP_LABEL } from "@/lib/approvals";
 import { Badge } from "../ui";
 
 export function Avatar({ name, src, size = 36 }: { name: string; src?: string; size?: number }) {
@@ -38,8 +38,9 @@ export function StatusBadge({ status, today }: { status: DayStatus; today?: bool
 
 export function StageBadge({ stage }: { stage: RequestStage }) {
   const m = {
-    pending_l1: ["amber", "Pending"],
-    pending_l2: ["amber", "With Super Admin"],
+    pending_sup: ["amber", "With Supervisor"],
+    pending_admin: ["amber", "With Admin"],
+    pending_sa: ["amber", "With Super Admin"],
     approved: ["green", "Approved"],
     rejected: ["red", "Rejected"],
   } as const;
@@ -47,14 +48,29 @@ export function StageBadge({ stage }: { stage: RequestStage }) {
   return <Badge color={c}>{l}</Badge>;
 }
 
-/** Who is acting, for "approved by" / "edited by" notes. */
-export function actorName(role: Role) {
-  return ROLES.find((r) => r.id === role)!.person;
-}
-
-/** Can this role act on a request at this stage? Admin = level 1, Super Admin = any pending. */
-export function canDecide(role: Role, stage: RequestStage) {
-  if (role === "superadmin") return stage === "pending_l1" || stage === "pending_l2";
-  if (role === "admin") return stage === "pending_l1";
-  return false;
+/** Small step-by-step view of an approval: ✓ Supervisor · ✓ Admin · … Super Admin */
+export function ApprovalTrail({ path, trail, stage, nameOf }: {
+  path: ApprovalStep[]; trail: TrailEntry[]; stage: RequestStage; nameOf: (id: string) => string;
+}) {
+  if (!path.length) return <span className="text-xs text-slate-400">No approval needed</span>;
+  return (
+    <div className="flex flex-wrap items-center gap-1 text-[11px]">
+      {path.map((step, i) => {
+        const t = trail.find((x) => x.step === step);
+        const current = stage === step;
+        const cls = t?.decision === "approved" ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
+          : t?.decision === "rejected" ? "bg-rose-50 text-rose-700 ring-rose-100"
+          : current ? "bg-amber-50 text-amber-700 ring-amber-200" : "bg-slate-50 text-slate-400 ring-slate-100";
+        return (
+          <span key={step} className="flex items-center gap-1">
+            {i > 0 && <span className="text-slate-300">→</span>}
+            <span className={`rounded-full px-2 py-0.5 font-semibold ring-1 ${cls}`} title={t ? `${nameOf(t.byId)}${t.note ? ` – ${t.note}` : ""}` : undefined}>
+              {t?.decision === "approved" ? "✓ " : t?.decision === "rejected" ? "✗ " : current ? "⏳ " : ""}
+              {STEP_LABEL[step]}{t ? ` (${nameOf(t.byId).split(" ")[0]})` : ""}
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
 }

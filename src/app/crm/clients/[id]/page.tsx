@@ -6,7 +6,7 @@ import { use, useState } from "react";
 import { ArrowLeft, Archive, ArchiveRestore, GitMerge, Lock, MessageCircle, Pencil, Phone, Trash2 } from "lucide-react";
 import { useCRM } from "@/components/crm-store";
 import { useActor, waLink } from "@/components/crm/common";
-import { myClientIds } from "@/components/crm/scope";
+import { visibleClientIds } from "@/components/crm/scope";
 import { ClientFormModal } from "@/components/crm/client-form";
 import { Avatar } from "@/components/hr/common";
 import { Button, Field, Loading, Modal, Select } from "@/components/forms";
@@ -27,7 +27,10 @@ function Row({ label, value }: { label: string; value?: React.ReactNode }) {
 export default function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const crm = useCRM();
-  const { me, isSA, isStaff, nameOf } = useActor();
+  const actor = useActor();
+  const { nameOf, can } = actor;
+  const canEdit = can("crm/clients", 2);
+  const isFull = can("crm/clients", 3);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [merging, setMerging] = useState(false);
@@ -37,7 +40,8 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
   if (!crm) return <Loading />;
   const c = crm.client(id);
   if (!c) return <Card><Empty>Client not found. <Link className="text-brand-600" href="/crm/clients">Back to clients</Link></Empty></Card>;
-  if (isStaff && !myClientIds(crm, me).has(c.id)) {
+  const allowed = visibleClientIds(crm, actor);
+  if (!can("crm/clients") || (allowed && !allowed.has(c.id))) {
     return <Card><div className="flex flex-col items-center py-12 text-sm text-slate-600"><Lock className="mb-2 text-slate-300" />This client isn&apos;t linked to your work.</div></Card>;
   }
 
@@ -66,8 +70,8 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <a href={`tel:${c.phone}`} className="flex-1 sm:flex-none"><Button variant="secondary" className="w-full"><Phone size={14} /> Call</Button></a>
           <a href={waLink(c.whatsapp || c.phone)} target="_blank" rel="noreferrer" className="flex-1 sm:flex-none"><Button variant="secondary" className="w-full"><MessageCircle size={14} /> WhatsApp</Button></a>
-          {!isStaff && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil size={14} /> Edit</Button>}
-          {isSA && <>
+          {canEdit && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil size={14} /> Edit</Button>}
+          {isFull && <>
             <Button variant="secondary" onClick={() => crm.archiveClient(c.id, !c.archived)}>{c.archived ? <><ArchiveRestore size={14} /> Restore</> : <><Archive size={14} /> Archive</>}</Button>
             <Button variant="secondary" onClick={() => setMerging(true)}><GitMerge size={14} /> Merge</Button>
             <Button variant="secondary" className="!text-rose-600" onClick={() => setDeleting(true)}><Trash2 size={14} /> Delete</Button>
@@ -81,7 +85,7 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
             <Row label="Name" value={c.name} />
             <Row label="Contact #" value={c.phone} />
             <Row label="WhatsApp #" value={c.whatsapp} />
-            {!isStaff && <Row label="CNIC #" value={c.cnic} />}
+            {canEdit && <Row label="CNIC #" value={c.cnic} />}
             <Row label="City" value={c.city} />
             <Row label="Address" value={c.address} />
           </dl>

@@ -1,39 +1,187 @@
 "use client";
 
 /**
- * TEMPORARY role switcher.
- * Until login is built, anyone can switch between Super Admin, Admin and Employee to preview
- * each panel. When authentication is added, read the role from the signed-in user's session
- * instead and remove the switcher from the top bar.
+ * SESSION + ACCESS (sample mode)
+ * ------------------------------
+ * Who is signed in, what they may do in each module, and the Super Admin's tools to manage accounts:
+ * profiles, per-employee permissions, user IDs, password resets, suspend / reinstate.
+ *
+ * In sample mode everything is kept in this browser. When the database is connected, sign-in moves to the
+ * server (hashed passwords, secure session cookie) and these checks are enforced on the server too.
  */
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Role } from "@/lib/roles";
+import {
+  defaultAccounts, defaultProfiles, effectivePerm, type Account, type AccessLog, type Level, type ModulePerm, type Profile,
+} from "@/lib/access";
+import { dt } from "@/lib/dates";
 
-type Ctx = { role: Role; setRole: (r: Role) => void; now: Date | null };
+const KEY = "pinnacle.access.v1";
+const SESSION = "pinnacle.session.v1";
+
+type AccessState = { profiles: Profile[]; accounts: Record<string, Account>; log: AccessLog[] };
+
+type Ctx = {
+  ready: boolean;
+  now: Date | null;
+  /** Signed-in employee (null = signed out). */
+  sessionId: string | null;
+  /** Employee whose view is shown: the signed-in person, or someone the Super Admin is previewing. */
+  me: string;
+  viewingAs: string | null;
+  role: Role;
+  profile?: Profile;
+  account?: Account;
+  perm: (slug: string) => ModulePerm;
+  can: (slug: string, level?: Level) => boolean;
+  seesSalary: boolean;
+  canApprove: boolean;
+  /** True for the real signed-in Super Admin (even while previewing someone else). */
+  isOwner: boolean;
+  login: (userId: string, password: string) => string | null;
+  logout: () => void;
+  viewAs: (employeeId: string | null) => void;
+  // account management
+  profiles: Profile[];
+  accounts: Record<string, Account>;
+  log: AccessLog[];
+  panelOf: (employeeId: string) => Role;
+  saveProfile: (p: Profile) => void;
+  deleteProfile: (id: string) => string | null;
+  updateAccount: (employeeId: string, patch: Partial<Account>, note: string) => string | null;
+  ensureAccount: (employeeId: string) => void;
+  removeAccount: (employeeId: string) => void;
+  resetAccess: () => void;
+};
 
 const RoleContext = createContext<Ctx | null>(null);
-const KEY = "pinnacle.previewRole";
+
+function fresh(): AccessState {
+  return { profiles: defaultProfiles(), accounts: defaultAccounts(), log: [] };
+}
 
 export function RoleProvider({ children }: { children: React.ReactNode }) {
-  const [role, setRoleState] = useState<Role>("superadmin");
   const [now, setNow] = useState<Date | null>(null);
+  const [state, setState] = useState<AccessState | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [viewingAs, setViewingAs] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(KEY) as Role | null;
-      if (saved === "superadmin" || saved === "admin" || saved === "employee") setRoleState(saved);
-    } catch {}
+    let s: AccessState | null = null;
+    try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch {}
+    setState(s ?? fresh());
+    try { setSessionId(localStorage.getItem(SESSION)); } catch {}
     setNow(new Date());
     const t = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(t);
   }, []);
 
-  const setRole = (r: Role) => {
-    setRoleState(r);
-    try { localStorage.setItem(KEY, r); } catch {}
-  };
+  useEffect(() => {
+    if (state) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  }, [state]);
 
-  return <RoleContext.Provider value={{ role, setRole, now }}>{children}</RoleContext.Provider>;
+  const update = useCallback((fn: (s: AccessState) => AccessState) => setState((s) => (s ? fn(s) : s)), []);
+
+  const value = useMemo<Ctx>(() => {
+    const s = state ?? { profiles: [], accounts: {}, log: [] };
+    const realAccount = sessionId ? s.accounts[sessionId] : undefined;
+    // A suspended or removed account is signed out straight away.
+    const signedIn = realAccount && !realAccount.suspended ? sessionId : null;
+    const profileOf = (id?: string) => s.profiles.find((p) => p.id === (id ? s.accounts[id]?.profileId : undefined));
+    const isOwner = !!signedIn && profileOf(signedIn)?.id === "superadmin";
+    const me = (isOwner && viewingAs) || signedIn || "";
+    const account = s.accounts[me];
+    const profile = profileOf(me);
+    const perm = (slug: string) => effectivePerm(profile, account, slug);
+    const superCount = () => Object.values(s.accounts).filter((a) => a.profileId === "superadmin" && !a.suspended).length;
+    const logLine = (text: string): AccessLog => ({ at: dt(new Date()), byId: signedIn ?? "", text });
+
+    return {
+      ready: !!state && !!now,
+      now,
+      sessionId: signedIn,
+      me,
+      viewingAs: isOwner && viewingAs ? viewingAs : null,
+      role: profile?.panel ?? "employee",
+      profile,
+      account,
+      perm,
+      can: (slug, level = 1) => perm(slug).level >= level,
+      seesSalary: profile?.id === "superadmin" || (account?.salary ?? profile?.salary ?? false),
+      canApprove: profile?.id === "superadmin" || (account?.approve ?? profile?.approve ?? false),
+      isOwner,
+      login: (userId, password) => {
+        const a = Object.values(s.accounts).find((x) => x.userId.toLowerCase() === userId.trim().toLowerCase());
+        if (!a || a.password !== password) return "Wrong User ID or password.";
+        if (a.suspended) return "Your account is suspended. Please contact the office.";
+        setSessionId(a.employeeId);
+        setViewingAs(null);
+        try { localStorage.setItem(SESSION, a.employeeId); } catch {}
+        return null;
+      },
+      logout: () => {
+        setSessionId(null);
+        setViewingAs(null);
+        try { localStorage.removeItem(SESSION); } catch {}
+      },
+      viewAs: (id) => setViewingAs(id && id !== signedIn ? id : null),
+      profiles: s.profiles,
+      accounts: s.accounts,
+      log: s.log,
+      panelOf: (id) => profileOf(id)?.panel ?? "employee",
+      saveProfile: (p) => update((st) => {
+        if (p.id === "superadmin") return st;
+        const exists = st.profiles.some((x) => x.id === p.id);
+        return {
+          ...st,
+          profiles: exists ? st.profiles.map((x) => (x.id === p.id ? p : x)) : [...st.profiles, p],
+          log: [logLine(`${exists ? "Changed" : "Created"} profile “${p.name}”`), ...st.log],
+        };
+      }),
+      deleteProfile: (id) => {
+        if (id === "superadmin") return "The Super Admin profile can't be deleted.";
+        const used = Object.values(s.accounts).filter((a) => a.profileId === id).length;
+        if (used) return `${used} employee${used > 1 ? "s use" : " uses"} this profile. Move them to another profile first.`;
+        const name = s.profiles.find((p) => p.id === id)?.name;
+        update((st) => ({ ...st, profiles: st.profiles.filter((p) => p.id !== id), log: [logLine(`Deleted profile “${name}”`), ...st.log] }));
+        return null;
+      },
+      updateAccount: (employeeId, patch, note) => {
+        const cur = s.accounts[employeeId];
+        if (!cur) return "No account for this employee.";
+        const losingSuper = cur.profileId === "superadmin" && !cur.suspended &&
+          ((patch.profileId && patch.profileId !== "superadmin") || patch.suspended);
+        if (losingSuper && superCount() <= 1) return "At least one active Super Admin is needed, so this can't be changed.";
+        if (patch.userId) {
+          const clash = Object.values(s.accounts).some((a) => a.employeeId !== employeeId && a.userId.toLowerCase() === patch.userId!.toLowerCase());
+          if (clash) return "This User ID is already used by someone else.";
+        }
+        update((st) => ({
+          ...st,
+          accounts: { ...st.accounts, [employeeId]: { ...st.accounts[employeeId], ...patch } },
+          log: [logLine(note), ...st.log],
+        }));
+        if (patch.suspended && employeeId === viewingAs) setViewingAs(null);
+        return null;
+      },
+      ensureAccount: (employeeId) => update((st) => {
+        if (st.accounts[employeeId]) return st;
+        const n = Math.max(0, ...Object.values(st.accounts).map((a) => Number(a.userId.replace(/\D/g, "")) || 0)) + 1;
+        return {
+          ...st,
+          accounts: { ...st.accounts, [employeeId]: { employeeId, userId: `PES-${String(n).padStart(3, "0")}`, password: "pinnacle@123", profileId: "staff", overrides: {}, suspended: false } },
+          log: [logLine(`Created login for ${employeeId} (General Staff)`), ...st.log],
+        };
+      }),
+      removeAccount: (employeeId) => update((st) => {
+        const { [employeeId]: _, ...rest } = st.accounts;
+        return { ...st, accounts: rest };
+      }),
+      resetAccess: () => { try { localStorage.removeItem(KEY); } catch {} setState(fresh()); },
+    };
+  }, [state, now, sessionId, viewingAs, update]);
+
+  return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }
 
 export function useRole() {

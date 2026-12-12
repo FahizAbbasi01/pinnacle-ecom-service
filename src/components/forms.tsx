@@ -59,7 +59,7 @@ export function Modal({ title, onClose, children, footer, wide }: {
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-950/50 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
+    <div role="dialog" className="fixed inset-0 z-50 flex items-end justify-center bg-navy-950/50 p-0 sm:items-center sm:p-4 print:hidden" onMouseDown={onClose}>
       <div onMouseDown={(e) => e.stopPropagation()} className={`pb-safe max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:rounded-2xl ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}>
         <div className="flex items-center justify-between border-b border-navy-50 px-5 py-3.5">
           <h3 className="text-sm font-semibold text-navy-900">{title}</h3>
@@ -76,7 +76,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: {
   tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (t: T) => void;
 }) {
   return (
-    <div className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <div className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 print:hidden">
       {tabs.map((t) => (
         <button
           key={t.id}

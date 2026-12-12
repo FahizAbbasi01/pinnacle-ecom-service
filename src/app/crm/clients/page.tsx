@@ -7,7 +7,7 @@ import { useMemo, useRef, useState } from "react";
 import { ChevronRight, Download, Plus, Upload, MapPin, Phone } from "lucide-react";
 import { useCRM } from "@/components/crm-store";
 import { useActor, SearchInput, downloadCsv, parseCsv } from "@/components/crm/common";
-import { myClientIds } from "@/components/crm/scope";
+import { visibleClientIds } from "@/components/crm/scope";
 import { ClientFormModal, emptyClient, validateClient, type ClientDraft } from "@/components/crm/client-form";
 import { Avatar } from "@/components/hr/common";
 import { Button, Loading, Select } from "@/components/forms";
@@ -18,7 +18,11 @@ const COL_LABELS = ["Customer Name", "Customer Contact #", "Customer WhatsApp #"
 
 export default function ClientsPage() {
   const crm = useCRM();
-  const { me, isSA, isStaff } = useActor();
+  const actor = useActor();
+  const { can, scope } = actor;
+  const canEdit = can("crm/clients", 2);
+  const isFull = can("crm/clients", 3);
+  const limited = scope("crm/clients") !== "all";
   const router = useRouter();
   const [q, setQ] = useState("");
   const [city, setCity] = useState("");
@@ -30,7 +34,7 @@ export default function ClientsPage() {
 
   const rows = useMemo(() => {
     if (!crm) return [];
-    const mine = isStaff ? myClientIds(crm, me) : null;
+    const mine = visibleClientIds(crm, actor);
     const s = q.trim().toLowerCase();
     return crm.clients.filter((c) =>
       (!mine || mine.has(c.id)) &&
@@ -38,7 +42,8 @@ export default function ClientsPage() {
       (!city || c.city === city) &&
       (!s || [c.name, c.businessName, c.phone, c.whatsapp, c.cnic, c.city].some((v) => v.toLowerCase().includes(s))),
     );
-  }, [crm, q, city, showArchived, isStaff, me]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [crm, q, city, showArchived, actor.me, actor.role]);
 
   if (!crm) return <Loading />;
   const cities = Array.from(new Set(crm.clients.map((c) => c.city))).sort();
@@ -69,11 +74,11 @@ export default function ClientsPage() {
   return (
     <>
       <PageHeader
-        title={isStaff ? "My Clients" : "Client Profiles"}
-        subtitle={isStaff ? "Clients linked to your leads, tickets and projects" : `${crm.clients.filter((c) => !c.archived).length} active clients`}
-        right={!isStaff && (
+        title={limited ? "My Clients" : "Client Profiles"}
+        subtitle={limited ? "Clients linked to your work" : `${crm.clients.filter((c) => !c.archived).length} active clients`}
+        right={canEdit && (
           <div className="flex flex-wrap gap-2">
-            {isSA && <>
+            {isFull && <>
               <input ref={file} type="file" accept=".csv" className="hidden" onChange={(e) => doImport(e.target.files?.[0])} />
               <Button variant="secondary" className="hidden sm:inline-flex" onClick={() => file.current?.click()}><Upload size={14} /> Import</Button>
               <Button variant="secondary" className="hidden sm:inline-flex" onClick={() => downloadCsv(`clients-${crm.today}.csv`, COL_LABELS, rows.map((c) => COLS.map((k) => c[k])))}><Download size={14} /> Export</Button>
@@ -92,10 +97,10 @@ export default function ClientsPage() {
       )}
 
       <Card bodyClass="p-0">
-        <div className="flex flex-wrap gap-2 border-b border-navy-50 p-3">
+        <div className="flex flex-wrap gap-2 border-b border-navy-50 p-3 print:hidden">
           <SearchInput value={q} onChange={setQ} placeholder="Search name, business, phone, CNIC" />
           <Select value={city} onChange={(e) => setCity(e.target.value)} options={[{ value: "", label: "All cities" }, ...cities]} className="!w-auto flex-1 sm:!w-40 sm:flex-none" />
-          {isSA && (
+          {isFull && (
             <Button variant={showArchived ? "navy" : "secondary"} onClick={() => setShowArchived(!showArchived)}>{showArchived ? "Showing archived" : "Archived"}</Button>
           )}
         </div>

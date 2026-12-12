@@ -5,6 +5,8 @@ import { Camera, Lock } from "lucide-react";
 import type { EmployeeProfile, EmploymentType, FilingStatus } from "@/lib/hr-types";
 import type { Employee } from "@/lib/types";
 import type { Role } from "@/lib/roles";
+import { useRole } from "../role-context";
+import { useActor } from "../crm/common";
 import { age } from "@/lib/dates";
 import { Button, Field, Input, Select, Textarea } from "../forms";
 import { Card } from "../ui";
@@ -38,7 +40,7 @@ function formatPhone(v: string) {
   return d.length > 4 ? `${d.slice(0, 4)}-${d.slice(4)}` : d;
 }
 
-export function validate(d: Draft, now: Date): Record<string, string> {
+export function validate(d: Draft, now: Date, checkSalary = true): Record<string, string> {
   const e: Record<string, string> = {};
   const req = (k: keyof Draft, label: string) => { if (!String(d[k] ?? "").trim()) e[k] = `${label} is required`; };
   req("name", "Name"); req("fatherName", "Father name"); req("designation", "Designation");
@@ -52,7 +54,7 @@ export function validate(d: Draft, now: Date): Record<string, string> {
   else if (age(d.dob, now) < 16) e.dob = "Employee must be at least 16";
   if (!d.joiningDate) e.joiningDate = "Joining date is required";
   if (d.iban && !/^PK\d{2}[A-Z]{4}\d{16}$/.test(d.iban)) e.iban = "IBAN is 24 characters, e.g. PK36MEZN0001234567890123";
-  if (!(d.basicSalary > 0)) e.basicSalary = "Enter the monthly salary";
+  if (checkSalary && !(d.basicSalary > 0)) e.basicSalary = "Enter the monthly salary";
   return e;
 }
 
@@ -81,13 +83,17 @@ export function EmployeeForm({ initial, role, now, today, onSave, onCancel }: {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [tried, setTried] = useState(false);
   const pic = useRef<HTMLInputElement>(null);
-  const isSA = role === "superadmin";
+  const { isOwner } = useRole();
+  const { seesSalary, can, employees } = useActor();
+  const isSA = role === "superadmin" || isOwner;
+  const isFull = can("hrm/employees", 3);
   const salaryLockedForMe = !isSA && initial.salaryLocked;
+  const supervisors = employees.filter((x) => x.id !== initial.id && /lead|manager|supervisor|head|ceo/i.test(x.designation));
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     const next = { ...d, [k]: v };
     setD(next);
-    if (tried) setErrors(validate(next, now));
+    if (tried) setErrors(validate(next, now, seesSalary));
   };
   const text = (k: keyof Draft) => ({
     value: String(d[k] ?? ""),
@@ -98,7 +104,7 @@ export function EmployeeForm({ initial, role, now, today, onSave, onCancel }: {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setTried(true);
-    const errs = validate(d, now);
+    const errs = validate(d, now, seesSalary);
     setErrors(errs);
     if (Object.keys(errs).length) {
       document.querySelector(`[name="${Object.keys(errs)[0]}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -164,13 +170,17 @@ export function EmployeeForm({ initial, role, now, today, onSave, onCancel }: {
           <Field label="Designation *" error={errors.designation}><Input name="designation" {...text("designation")} placeholder="e.g. Sales Officer" /></Field>
           <Field label="Employment type"><Select name="employmentType" value={d.employmentType} onChange={(e) => set("employmentType", e.target.value as EmploymentType)} options={TYPES} /></Field>
           <Field label="Joining date *" error={errors.joiningDate}><Input name="joiningDate" type="date" {...text("joiningDate")} /></Field>
-          <Field label="Filing status" hint={isSA ? undefined : "Only Super Admin can change this"}>
-            <Select name="filingStatus" value={d.filingStatus} disabled={!isSA} onChange={(e) => set("filingStatus", e.target.value as FilingStatus)} options={STATUSES} />
+          <Field label="Filing status" hint={isFull ? undefined : "Needs Full control of Employee Profiles"}>
+            <Select name="filingStatus" value={d.filingStatus} disabled={!isFull} onChange={(e) => set("filingStatus", e.target.value as FilingStatus)} options={STATUSES} />
+          </Field>
+          <Field label="Reports to (supervisor)" hint="First person to approve their leave. Empty = Admin.">
+            <Select name="supervisorId" value={d.supervisorId ?? ""} onChange={(e) => set("supervisorId", e.target.value || undefined)}
+              options={[{ value: "", label: "No supervisor" }, ...supervisors.map((x) => ({ value: x.id, label: `${x.name} – ${x.designation}` }))]} />
           </Field>
         </div>
       </Card>
 
-      <Card title="Bank account & salary">
+      {seesSalary && <Card title="Bank account & salary">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Bank name"><Select name="bankName" value={d.bankName} onChange={(e) => set("bankName", e.target.value)} options={BANKS} /></Field>
           <Field label="Account #"><Input name="accountNo" {...text("accountNo")} inputMode="numeric" /></Field>
@@ -196,7 +206,7 @@ export function EmployeeForm({ initial, role, now, today, onSave, onCancel }: {
             </label>
           )}
         </div>
-      </Card>
+      </Card>}
 
       <Card title="Documents">
         <DocumentsEditor
