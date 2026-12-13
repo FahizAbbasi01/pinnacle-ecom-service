@@ -59,6 +59,40 @@ export function CheckInCard({ hr, employeeId, now }: { hr: HR; employeeId: strin
   );
 }
 
+/**
+ * One-line check-in / check-out bar for managers (Admin, Super Admin) on their
+ * dashboard and at the top of the Attendance page, so they mark their own attendance too.
+ */
+export function CheckInBar({ hr, employeeId, now }: { hr: HR; employeeId: string; now: Date }) {
+  const p = hr.punchOf(employeeId, hr.today);
+  const status = hr.statusOf(employeeId, hr.today);
+  const end = `${String(OFFICE_POLICY.shiftEnd.h).padStart(2, "0")}:${String(OFFICE_POLICY.shiftEnd.m).padStart(2, "0")}`;
+  const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const dayOff = status === "holiday" || status === "off" || status === "leave";
+  const early = p?.checkIn && !p.checkOut && minutesOf(nowHm) < minutesOf(end);
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-navy-100/70 bg-white px-4 py-3 print:hidden">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><LogIn size={16} /></span>
+      <div className="min-w-0 flex-1">
+        <div className="text-[13px] font-bold text-navy-900">My attendance today</div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+          <span>In: <b className="tabular text-navy-900">{p?.checkIn ? fmtTime(p.checkIn) : "—"}</b></span>
+          <span>Out: <b className="tabular text-navy-900">{p?.checkOut ? fmtTime(p.checkOut) : "—"}</b></span>
+          {(p?.checkIn || dayOff) && <StatusBadge status={status} />}
+          {early && <span className="text-amber-600">Leaving before {fmtTime(end)} counts as early</span>}
+        </div>
+      </div>
+      {!p?.checkIn ? (
+        <Button onClick={() => hr.checkIn(employeeId)} disabled={dayOff}><LogIn size={15} /> {dayOff ? "Day off" : "Check in"}</Button>
+      ) : !p.checkOut ? (
+        <Button variant="secondary" onClick={() => hr.checkOut(employeeId)}><LogOut size={15} /> Check out</Button>
+      ) : (
+        <span className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-[13px] font-medium text-emerald-700"><CheckCircle2 size={15} /> Day complete</span>
+      )}
+    </div>
+  );
+}
+
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function MonthCalendar({ hr, employeeId }: { hr: HR; employeeId: string }) {

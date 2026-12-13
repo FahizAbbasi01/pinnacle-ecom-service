@@ -8,7 +8,7 @@ import { useActor } from "@/components/crm/common";
 import { Loading, Tabs } from "@/components/forms";
 import { PageHeader } from "@/components/ui";
 import { CorrectionRequests, DailySheet, Holidays, LeaveRequests, MonthlySummary } from "@/components/hr/attendance-admin";
-import { MyAttendance } from "@/components/hr/attendance-self";
+import { CheckInBar, MyAttendance } from "@/components/hr/attendance-self";
 import { OFFICE_POLICY, shiftText } from "@/lib/policy";
 import { canActOn } from "@/lib/approvals";
 
@@ -43,6 +43,7 @@ export default function AttendancePage() {
   return (
     <>
       <PageHeader title="Attendance" subtitle={`Shift ${shiftText()} · ${OFFICE_POLICY.graceMinutes}-minute grace time`} />
+      {tab !== "mine" && <CheckInBar hr={hr} employeeId={r.me} now={r.now ?? new Date()} />}
       <Tabs<Tab>
         value={tab}
         onChange={setTab}

@@ -14,6 +14,10 @@ export interface EmployeeDocument {
   sizeKb: number;
   uploadedAt: string; // YYYY-MM-DD
   verified: boolean;
+  /** Id of the stored file (see lib/file-store). Missing on sample records. */
+  fileId?: string;
+  /** MIME type, e.g. image/jpeg or application/pdf. */
+  mime?: string;
 }
 
 export type EmploymentType = "Full time" | "Contract" | "Internship" | "Temporary";

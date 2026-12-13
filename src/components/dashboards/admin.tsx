@@ -2,6 +2,7 @@
 
 import { QuickActions } from "../quick-actions";
 import { RequestsCard } from "../requests/widget";
+import { CheckInBar } from "../hr/attendance-self";
 import { Phone, MessageCircle, Clock } from "lucide-react";
 import {
   getAttendanceToday, getApprovals, getFollowUpsToday, getOpenTickets, getTasks, getVisitorsToday, employeeName,
@@ -49,6 +50,7 @@ export function AdminDashboard({ now }: { now: Date }) {
         </div>
       </Hero>
 
+      {hr && <CheckInBar hr={hr} employeeId={r.me} now={now} />}
       <QuickActions />
       <RequestsCard />
 
