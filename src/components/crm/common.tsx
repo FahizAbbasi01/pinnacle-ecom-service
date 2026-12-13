@@ -1,6 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
+import { effectivePerm } from "@/lib/access";
 import { useRole } from "../role-context";
 import { useHR } from "../hr-store";
 import { useCRM } from "../crm-store";
@@ -26,7 +27,25 @@ export function useActor() {
     if (p.scope === "own") return owners.includes(me);
     return owners.some((o) => !!o && (o === me || (!!myDept && deptOf(o) === myDept)));
   };
+  const active = hr?.employees.filter((e) => e.filingStatus === "Active") ?? [];
+  /**
+   * Everyone a ticket can be given to: every department except General Staff
+   * (anyone whose login can open Complaints). Sorted by department, supervisors
+   * first, so reception can quickly pick "Sales – Usman (Supervisor)".
+   */
+  const ticketPeople = active
+    .map((e) => {
+      const acc = r.accounts[e.id];
+      const prof = r.profiles.find((p) => p.id === acc?.profileId);
+      const ok = !!acc && !acc.suspended && effectivePerm(prof, acc, "crm/complaints").level >= 1;
+      const head = prof?.id === "supervisor" || prof?.id === "admin" || prof?.id === "superadmin";
+      return { e, ok, head, tag: prof?.id === "supervisor" ? " (Supervisor)" : prof?.id === "admin" ? " (Admin)" : prof?.id === "superadmin" ? " (Super Admin)" : "" };
+    })
+    .filter((x) => x.ok)
+    .sort((a, b) => a.e.department.localeCompare(b.e.department) || Number(b.head) - Number(a.head) || a.e.name.localeCompare(b.e.name))
+    .map((x) => ({ id: x.e.id, name: `${x.e.department} – ${x.e.name}${x.tag}${x.e.id === me ? " (me)" : ""}`, dept: x.e.department }));
   return {
+    ticketPeople,
     role: r.role,
     me,
     myName: hr?.nameOf(me) ?? "",
@@ -41,7 +60,7 @@ export function useActor() {
     isSA: r.role === "superadmin",
     isAdmin: r.role === "admin",
     nameOf: (id: string) => hr?.nameOf(id) ?? id,
-    employees: hr?.employees.filter((e) => e.filingStatus === "Active") ?? [],
+    employees: active,
   };
 }
 

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AlarmClock, ChevronRight, Plus, Settings2, Shuffle } from "lucide-react";
 import { useCRM } from "@/components/crm-store";
+import { useOffice } from "@/components/office-store";
 import { useActor, Pills, PersonSelect, SearchInput, PHONE_RE, formatPhone } from "@/components/crm/common";
 import { Button, Field, Input, Loading, Modal, Select, Textarea } from "@/components/forms";
 import { Badge, Card, Empty, PageHeader, Stat } from "@/components/ui";
@@ -16,10 +17,12 @@ import { Target, TrendingUp, CalendarClock } from "lucide-react";
 
 type View = "all" | "due" | LeadStatus;
 
-const SERVICES = ["Daraz store setup", "Shopify website", "Amazon seller onboarding", "Social media ads", "Product listings", "Account management", "Brand store design", "Other"];
 
 export default function LeadsPage() {
   const crm = useCRM();
+  const office = useOffice();
+  /** "Interested in" choices come from the Service Charges list, so new services appear here automatically. */
+  const SERVICES = [...(office?.services.map((x) => x.name) ?? []), "Other"];
   const { me, nameOf, employees, can, scope, inScope, myDept } = useActor();
   const own = scope("crm/leads") === "own";
   const canAdd = can("crm/leads", 2);
@@ -31,7 +34,7 @@ export default function LeadsPage() {
   const [agent, setAgent] = useState("");
   const [adding, setAdding] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [draft, setDraft] = useState({ clientName: "", phone: "", businessName: "", city: "Lahore", source: "Manual" as LeadSource, sourceNote: "", interest: SERVICES[0], agentId: "", note: "" });
+  const [draft, setDraft] = useState({ clientName: "", phone: "", businessName: "", city: "Lahore", source: "Manual" as LeadSource, sourceNote: "", interest: "", interestNote: "", agentId: "", note: "" });
   const [tried, setTried] = useState(false);
   useQueryAction("new", () => { if (canAdd) { setTried(false); setAdding(true); } });
 
@@ -63,14 +66,15 @@ export default function LeadsPage() {
   const errs = {
     clientName: !draft.clientName.trim() ? "Client name is required" : "",
     phone: !PHONE_RE.test(draft.phone) ? "Use format 0300-1234567" : "",
+    interest: !draft.interest ? "Pick a service" : "",
   };
 
   const save = () => {
     setTried(true);
-    if (errs.clientName || errs.phone) return;
+    if (errs.clientName || errs.phone || errs.interest) return;
     const id = crm.addLead({
       clientName: draft.clientName.trim(), phone: draft.phone, businessName: draft.businessName.trim(), city: draft.city.trim(),
-      source: draft.source, sourceNote: draft.sourceNote.trim(), interest: draft.interest,
+      source: draft.source, sourceNote: draft.sourceNote.trim(), interest: draft.interest, interestNote: draft.interestNote.trim() || undefined,
       agentId: own ? me : draft.agentId || undefined, nextFollowUpAt: `${crm.today}T${String(Math.min(crm.now.getHours() + 1, 17)).padStart(2, "0")}:00`,
     }, me);
     setAdding(false);
@@ -130,7 +134,7 @@ export default function LeadsPage() {
                         <Badge color={LEAD_STATUS[l.status].color}>{LEAD_STATUS[l.status].label}</Badge>
                       </div>
                       <div className="mt-0.5 truncate text-xs text-slate-500">
-                        {l.clientName} · {l.interest} · {l.source}
+                        {l.clientName} · {l.interest}{l.interestNote ? ` – ${l.interestNote}` : ""} · {l.source}
                         {!own && ` · ${nameOf(l.agentId)}`}
                       </div>
                     </div>
@@ -163,12 +167,16 @@ export default function LeadsPage() {
             <Field label="City"><Input value={draft.city} onChange={(e) => setDraft({ ...draft, city: e.target.value })} /></Field>
             <Field label="Lead from"><Select value={draft.source} onChange={(e) => setDraft({ ...draft, source: e.target.value as LeadSource })} options={LEAD_SOURCES} /></Field>
             <Field label="Source detail" hint="e.g. Facebook ad, referral, walk-in"><Input value={draft.sourceNote} onChange={(e) => setDraft({ ...draft, sourceNote: e.target.value })} /></Field>
-            <Field label="Interested in"><Select value={draft.interest} onChange={(e) => setDraft({ ...draft, interest: e.target.value })} options={SERVICES} /></Field>
+            <Field label="Interested in *" error={tried ? errs.interest : ""}><Select value={draft.interest} onChange={(e) => setDraft({ ...draft, interest: e.target.value })} options={[{ value: "", label: "Choose a service…" }, ...SERVICES]} /></Field>
             {!own && (
               <Field label="Assign to" hint={crm.autoAssign.enabled ? "Leave on Auto to use round-robin" : undefined}>
                 <PersonSelect value={draft.agentId} onChange={(v) => setDraft({ ...draft, agentId: v })} people={sales} allLabel={crm.autoAssign.enabled ? "Auto (round-robin)" : `Me (${nameOf(me)})`} />
               </Field>
             )}
+            <Field label="What exactly is the customer interested in?" className="sm:col-span-2" hint="So the person who gets this lead knows the details before calling">
+              <Textarea rows={3} value={draft.interestNote} placeholder="e.g. Wants a Daraz store for ladies shoes, around 40 products. Budget about Rs 50,000. Call after 4 PM."
+                onChange={(e) => setDraft({ ...draft, interestNote: e.target.value })} />
+            </Field>
           </div>
           <p className="mt-3 text-xs text-slate-500">A first-contact reminder is set for today. Log each call or chat on the lead page.</p>
         </Modal>

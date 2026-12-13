@@ -35,6 +35,14 @@ const BUSINESSES = [
   "Sobia Bridal", "Naveed Perfumes", "Fahad Gadgets",
 ];
 const CITIES = ["Lahore", "Lahore", "Lahore", "Faisalabad", "Gujranwala", "Sialkot", "Karachi", "Islamabad", "Multan"];
+const NOTES = [
+  "Wants a new store with about 40 products. Asked for a price list on WhatsApp.",
+  "",
+  "Already sells on Instagram; wants a proper website with cash on delivery.",
+  "Asked about monthly management. Call after 4 PM.",
+  "",
+  "Budget around Rs 50,000. Wants to start before Eid.",
+];
 const SERVICES = ["Daraz store setup", "Shopify website", "Amazon seller onboarding", "Social media ads", "Product listings", "Account management", "Brand store design"];
 const SALES = ["E03", "E05", "E07", "E11", "E15", "E21"];
 const SUPPORT = ["E04", "E08", "E12", "E16", "E19"];
@@ -113,6 +121,7 @@ export function seedLeads(now: Date, clients: Client[]): { leads: Lead[]; follow
       source: src,
       sourceNote: sourceNotes[src][i % sourceNotes[src].length],
       interest: SERVICES[i % SERVICES.length],
+      interestNote: NOTES[i % NOTES.length] || undefined,
       agentId,
       status,
       createdAt: at(now, createdDaysAgo, 10 + (i % 7), (i * 7) % 60),
@@ -156,23 +165,23 @@ export function seedTickets(now: Date, clients: Client[]): Ticket[] {
   const c = (b: string) => clients.find((x) => x.businessName === b);
   const mk = (
     id: string, b: string, type: Ticket["type"], priority: Ticket["priority"], subject: string, description: string,
-    created: string, assigneeId: string, status: Ticket["status"], notes: Ticket["notes"] = [], resolvedAt?: string,
+    created: string, assigneeId: string, status: Ticket["status"], notes: Ticket["notes"] = [], resolvedAt?: string, createdById?: string,
   ): Ticket => {
     const cl = c(b);
     return {
       id, customerName: cl?.name ? `${cl.name} (${b})` : b, whatsapp: cl?.whatsapp ?? "0300-0000000", phone: cl?.phone ?? "0300-0000000",
-      clientId: cl?.id, type, priority, subject, description, createdAt: created, assigneeId, status, notes, resolvedAt,
+      clientId: cl?.id, type, priority, subject, description, createdAt: created, assigneeId, createdById: createdById ?? assigneeId, status, notes, resolvedAt,
     };
   };
   return [
     mk("T-2041", "Shahzad Traders", "Complain", "very_high", "Store checkout not working", "Customers get an error at payment step since this morning.", hoursAgo(now, 3), "E04", "in_progress",
       [{ at: hoursAgo(now, 2.5), byId: "E04", text: "Checked store settings, payment gateway key expired. Asked client for new key." }]),
-    mk("T-2043", "Kiran Boutique", "Complain", "very_high", "Orders not syncing to dashboard", "Last 2 days orders are not showing in the seller dashboard.", hoursAgo(now, 0.75), "E07", "open"),
-    mk("T-2036", "Metro Bakers", "Request", "high", "Add new product category", "Wants a new 'Cakes' category with 12 products.", hoursAgo(now, 60), "E08", "open"),
+    mk("T-2043", "Kiran Boutique", "Complain", "very_high", "Orders not syncing to dashboard", "Last 2 days orders are not showing in the seller dashboard.", hoursAgo(now, 0.75), "E07", "open", [], undefined, "E04"),
+    mk("T-2036", "Metro Bakers", "Request", "high", "Add new product category", "Wants a new 'Cakes' category with 12 products.", hoursAgo(now, 60), "E08", "open", [], undefined, "E10"),
     mk("T-2039", "Prime Auto Parts", "Query", "high", "Invoice amount clarification", "Asked why November invoice is higher than October.", hoursAgo(now, 20), "E07", "in_progress",
       [{ at: hoursAgo(now, 18), byId: "E07", text: "Extra charge is for 40 extra listings. Sent breakdown on WhatsApp, waiting for reply." }]),
     mk("T-2030", "Lahore Spices", "Complain", "medium", "Delayed listing approval", "15 products stuck in review on Daraz for a week.", hoursAgo(now, 130), "E12", "open"),
-    mk("T-2040", "Royal Carpets", "Query", "medium", "Package upgrade options", "Wants to know difference between Silver and Gold packages.", hoursAgo(now, 26), "E19", "open"),
+    mk("T-2040", "Royal Carpets", "Query", "medium", "Package upgrade options", "Wants to know difference between Silver and Gold packages.", hoursAgo(now, 26), "E19", "open", [], undefined, "E10"),
     mk("T-2042", "Fresh Mart", "Request", "low", "Change business address", "New shop address to be updated on all marketplaces.", hoursAgo(now, 8), "E08", "open"),
     mk("T-2025", "Mehran Tiles", "Query", "low", "Monthly report format", "Wants the monthly report in Excel instead of PDF.", hoursAgo(now, 200), "E16", "open"),
     mk("T-2031", "Zara Jewellers", "Complain", "high", "Wrong product photos uploaded", "Two necklaces have swapped photos.", hoursAgo(now, 100), "E08", "resolved",

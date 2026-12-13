@@ -22,6 +22,7 @@ export default function LeadPage({ params }: { params: Promise<{ id: string }> }
   const router = useRouter();
   const [form, setForm] = useState<{ channel: "Call" | "Chat"; response: string; status: LeadStatus; nextDate: string; nextTime: string } | null>(null);
   const [saved, setSaved] = useState("");
+  const [noteEdit, setNoteEdit] = useState<string | null>(null);
 
   if (!crm) return <Loading />;
   const l = crm.lead(id);
@@ -69,6 +70,23 @@ export default function LeadPage({ params }: { params: Promise<{ id: string }> }
             <a href={`tel:${l.phone}`} className="flex-1"><Button variant="secondary" className="w-full"><Phone size={14} /> Call</Button></a>
             <a href={waLink(l.phone)} target="_blank" rel="noreferrer" className="flex-1"><Button variant="secondary" className="w-full"><MessageCircle size={14} /> WhatsApp</Button></a>
           </div>
+        </div>
+        <div className="mt-4 rounded-xl bg-brand-50/70 p-3 ring-1 ring-brand-100">
+          <div className="flex items-center gap-2">
+            <div className="text-xs font-semibold text-brand-700">Interested in: {l.interest}</div>
+            {canLog && noteEdit === null && <button className="ml-auto text-xs font-semibold text-brand-600 print:hidden" onClick={() => setNoteEdit(l.interestNote ?? "")}>{l.interestNote ? "Edit" : "Add details"}</button>}
+          </div>
+          {noteEdit === null ? (
+            <p className="mt-1 whitespace-pre-line text-[13px] text-navy-800">{l.interestNote || <span className="text-slate-400">No details written yet.</span>}</p>
+          ) : (
+            <div className="mt-2 space-y-2">
+              <Textarea rows={3} value={noteEdit} placeholder="What exactly does the customer want? Budget, timing, best time to call…" onChange={(e) => setNoteEdit(e.target.value)} />
+              <div className="flex justify-end gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setNoteEdit(null)}>Cancel</Button>
+                <Button size="sm" onClick={() => { crm.updateLead(l.id, { interestNote: noteEdit.trim() || undefined }); setNoteEdit(null); setSaved("Details saved"); }}>Save</Button>
+              </div>
+            </div>
+          )}
         </div>
         <div className="mt-4 grid gap-3 border-t border-navy-50 pt-4 sm:grid-cols-3">
           <div>

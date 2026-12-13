@@ -12,14 +12,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Role } from "@/lib/roles";
 import {
-  defaultAccounts, defaultProfiles, effectivePerm, type Account, type AccessLog, type Level, type ModulePerm, type Profile,
+  defaultAccounts, defaultProfiles, effectivePerm, migrateAccess, ACCESS_VERSION, type Account, type AccessLog, type Level, type ModulePerm, type Profile,
 } from "@/lib/access";
 import { dt } from "@/lib/dates";
 
 const KEY = "pinnacle.access.v1";
 const SESSION = "pinnacle.session.v1";
 
-type AccessState = { profiles: Profile[]; accounts: Record<string, Account>; log: AccessLog[] };
+type AccessState = { profiles: Profile[]; accounts: Record<string, Account>; log: AccessLog[]; version?: number };
 
 type Ctx = {
   ready: boolean;
@@ -57,7 +57,7 @@ type Ctx = {
 const RoleContext = createContext<Ctx | null>(null);
 
 function fresh(): AccessState {
-  return { profiles: defaultProfiles(), accounts: defaultAccounts(), log: [] };
+  return { profiles: defaultProfiles(), accounts: defaultAccounts(), log: [], version: ACCESS_VERSION };
 }
 
 export function RoleProvider({ children }: { children: React.ReactNode }) {
@@ -69,7 +69,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let s: AccessState | null = null;
     try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch {}
-    setState(s ?? fresh());
+    setState(s ? migrateAccess(s) : fresh());
     try { setSessionId(localStorage.getItem(SESSION)); } catch {}
     setNow(new Date());
     const t = setInterval(() => setNow(new Date()), 30_000);

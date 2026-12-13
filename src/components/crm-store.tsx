@@ -17,7 +17,7 @@ import { dt, parseDt, ymd } from "@/lib/dates";
 import { useRole } from "./role-context";
 import { useOffice } from "./office-store";
 
-const KEY = "pinnacle.crm.v3";
+const KEY = "pinnacle.crm.v4";
 
 type State = {
   clients: Client[];
@@ -204,7 +204,9 @@ export function CRMProvider({ children }: { children: React.ReactNode }) {
       addTicket: (t) => {
         const id = `T-${Math.max(2000, ...s.tickets.map((x) => Number(x.id.slice(2)) || 0)) + 1}`;
         update((st) => ({ ...st, tickets: [{ ...t, id, createdAt: dt(new Date()), status: "open", notes: [] }, ...st.tickets] }));
-        office?.notify({ to: t.assigneeId, text: `New ${t.type.toLowerCase()} for you (${id}): ${t.subject} – ${t.customerName}.`, href: `/crm/complaints/${id}`, kind: "ticket" });
+        if (t.assigneeId !== t.createdById) {
+          office?.notify({ to: t.assigneeId, text: `New ${t.type.toLowerCase()} for you (${id}): ${t.subject} – ${t.customerName}.`, href: `/crm/complaints/${id}`, kind: "ticket" });
+        }
         return id;
       },
       updateTicket: (id, patch) => {
@@ -220,7 +222,12 @@ export function CRMProvider({ children }: { children: React.ReactNode }) {
         } : t)),
         }));
       },
-      addTicketNote: (id, note, status) => update((st) => ({
+      addTicketNote: (id, note, status) => {
+        const old = s.tickets.find((t) => t.id === id);
+        if (old && (status === "resolved" || status === "closed") && old.createdById && old.createdById !== note.byId && old.createdById !== old.assigneeId) {
+          office?.notify({ to: old.createdById, text: `Ticket ${id} you raised is ${status}: ${old.subject}.`, href: `/crm/complaints/${id}`, kind: "ticket" });
+        }
+        update((st) => ({
         ...st,
         tickets: st.tickets.map((t) => (t.id === id ? {
           ...t,
@@ -228,7 +235,8 @@ export function CRMProvider({ children }: { children: React.ReactNode }) {
           status: status ?? t.status,
           resolvedAt: status === "resolved" || status === "closed" ? t.resolvedAt ?? dt(new Date()) : t.resolvedAt,
         } : t)),
-      })),
+        }));
+      },
       setSla: (p, r) => update((st) => ({ ...st, sla: { ...st.sla, [p]: r } })),
 
       addVisitor: (v) => {

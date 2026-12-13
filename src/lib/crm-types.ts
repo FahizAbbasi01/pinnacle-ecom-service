@@ -41,6 +41,8 @@ export interface Lead {
   source: LeadSource;
   sourceNote: string; // e.g. "Facebook ad", "Referral from Usman"
   interest: string; // service the client asked about
+  /** Free-text detail: what exactly the customer wants, budget, best time to call… */
+  interestNote?: string;
   agentId: string;
   status: LeadStatus;
   createdAt: string;
@@ -88,6 +90,8 @@ export interface Ticket {
   description: string;
   createdAt: string;
   assigneeId: string;
+  /** Who raised the ticket (e.g. reception). They keep seeing it after passing it on. */
+  createdById?: string;
   status: TicketStatus;
   resolvedAt?: string;
   notes: TicketNote[];

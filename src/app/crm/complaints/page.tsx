@@ -14,12 +14,12 @@ import { TICKET_STATUS, type TicketType } from "@/lib/crm-types";
 import { SLA, type Priority } from "@/lib/policy";
 import { fmtDt } from "@/lib/dates";
 
-type View = "active" | "overdue" | "resolved" | "all";
+type View = "active" | "overdue" | "raised" | "resolved" | "all";
 const TYPES: TicketType[] = ["Complain", "Query", "Request"];
 
 export default function ComplaintsPage() {
   const crm = useCRM();
-  const { me, isSA, nameOf, employees, can, scope, inScope, myDept } = useActor();
+  const { me, isSA, nameOf, ticketPeople, can, scope, inScope, myDept } = useActor();
   const own = scope("crm/complaints") === "own";
   const canAdd = can("crm/complaints", 2);
   const router = useRouter();
@@ -35,7 +35,7 @@ export default function ComplaintsPage() {
   useQueryAction("view", (v) => setView(v as View));
   const [d, setD] = useState({ clientId: "", customerName: "", whatsapp: "", phone: "", type: "Complain" as TicketType, priority: "high" as Priority, subject: "", description: "", assigneeId: "" });
 
-  const base = useMemo(() => (crm ? crm.tickets.filter((t) => inScope("crm/complaints", [t.assigneeId])) : []),
+  const base = useMemo(() => (crm ? crm.tickets.filter((t) => inScope("crm/complaints", [t.assigneeId, t.createdById])) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [crm, me, own, myDept]);
   const active = (t: (typeof base)[number]) => t.status === "open" || t.status === "in_progress";
@@ -45,7 +45,7 @@ export default function ComplaintsPage() {
     const s = q.trim().toLowerCase();
     return base
       .filter((t) =>
-        (view === "all" || (view === "active" ? active(t) : view === "overdue" ? crm.isOverdue(t) : !active(t))) &&
+        (view === "all" || (view === "active" ? active(t) : view === "overdue" ? crm.isOverdue(t) : view === "raised" ? t.createdById === me && t.assigneeId !== me : !active(t))) &&
         (!type || t.type === type) && (!prio || t.priority === prio) && (!who || t.assigneeId === who) &&
         (!s || [t.id, t.customerName, t.subject, t.whatsapp, t.phone].some((v) => v.toLowerCase().includes(s))))
       .sort((a, b) => (active(a) && active(b) ? crm.ticketDue(a).getTime() - crm.ticketDue(b).getTime() : b.createdAt.localeCompare(a.createdAt)));
@@ -56,12 +56,14 @@ export default function ComplaintsPage() {
   const overdue = base.filter((t) => crm.isOverdue(t));
   const soon = open.filter((t) => !crm.isOverdue(t) && crm.ticketDue(t).getTime() - crm.now.getTime() < 2 * 3600_000);
   const resolvedToday = base.filter((t) => t.resolvedAt?.startsWith(crm.today)).length;
-  const staff = employees.filter((e) => ["Support", "Sales", "Operations"].includes(e.department)).map((e) => ({ id: e.id, name: e.name }));
+  const staff = ticketPeople;
+  const raised = base.filter((t) => t.createdById === me && t.assigneeId !== me);
   const errs = {
     customerName: !d.customerName.trim() ? "Customer name is required" : "",
     whatsapp: !PHONE_RE.test(d.whatsapp) ? "Use format 0300-1234567" : "",
     phone: d.phone && !PHONE_RE.test(d.phone) ? "Use format 0300-1234567" : "",
     subject: !d.subject.trim() ? "Write a short subject" : "",
+    assigneeId: !d.assigneeId ? "Choose who will handle it" : "",
   };
 
   const pickClient = (id: string) => {
@@ -74,7 +76,7 @@ export default function ComplaintsPage() {
     if (Object.values(errs).some(Boolean)) return;
     const id = crm.addTicket({
       customerName: d.customerName.trim(), whatsapp: d.whatsapp, phone: d.phone || d.whatsapp, clientId: d.clientId || undefined,
-      type: d.type, priority: d.priority, subject: d.subject.trim(), description: d.description.trim(), assigneeId: own ? me : d.assigneeId || me,
+      type: d.type, priority: d.priority, subject: d.subject.trim(), description: d.description.trim(), assigneeId: d.assigneeId, createdById: me,
     });
     setAdding(false);
     router.push(`/crm/complaints/${id}`);
@@ -88,7 +90,7 @@ export default function ComplaintsPage() {
         right={
           <div className="flex gap-2">
             {isSA && <Button variant="secondary" onClick={() => setSlaOpen(true)}><Settings2 size={14} /> <span className="hidden sm:inline">Deadline rules</span></Button>}
-            {canAdd && <Button onClick={() => { setTried(false); setAdding(true); }}><Plus size={15} /> New ticket</Button>}
+            {canAdd && <Button onClick={() => { setTried(false); setD((x) => ({ ...x, assigneeId: "" })); setAdding(true); }}><Plus size={15} /> New ticket</Button>}
           </div>
         }
       />
@@ -111,6 +113,7 @@ export default function ComplaintsPage() {
         <Pills<View> value={view} onChange={setView} items={[
           { id: "active", label: "Open", count: open.length },
           { id: "overdue", label: "Late", count: overdue.length },
+          ...(raised.length ? [{ id: "raised" as View, label: "Passed on by me", count: raised.length }] : []),
           { id: "resolved", label: "Resolved & closed", count: base.length - open.length },
           { id: "all", label: "All", count: base.length },
         ]} />
@@ -136,7 +139,7 @@ export default function ComplaintsPage() {
                       <Badge color={TICKET_STATUS[t.status].color}>{TICKET_STATUS[t.status].label}</Badge>
                     </div>
                     <div className="mt-1 truncate text-[13px] font-semibold text-navy-900">{t.subject}</div>
-                    <div className="truncate text-xs text-slate-500">{t.customerName}{!own && ` · ${nameOf(t.assigneeId)}`} · {fmtDt(t.createdAt, crm.today)}</div>
+                    <div className="truncate text-xs text-slate-500">{t.customerName} · {t.createdById && t.createdById !== t.assigneeId ? `${nameOf(t.createdById)} → ` : ""}{nameOf(t.assigneeId)} · {fmtDt(t.createdAt, crm.today)}</div>
                   </div>
                   <SlaTimer t={t} crm={crm} compact />
                 </Link>
@@ -162,7 +165,9 @@ export default function ComplaintsPage() {
             <Field label="Priority" hint={`Must be resolved within ${slaText(d.priority, crm)}`}>
               <Select value={d.priority} onChange={(e) => setD({ ...d, priority: e.target.value as Priority })} options={PRIORITIES.map((p) => ({ value: p, label: `${SLA[p].label} – ${slaText(p, crm)}` }))} />
             </Field>
-            {!own && <Field label="Assign to"><PersonSelect value={d.assigneeId} onChange={(v) => setD({ ...d, assigneeId: v })} people={staff} allLabel={`Me (${nameOf(me)})`} /></Field>}
+            <Field label="Assign to *" error={tried ? errs.assigneeId : ""} hint="Not your work? Give it to the supervisor of that department.">
+              <PersonSelect value={d.assigneeId} onChange={(v) => setD({ ...d, assigneeId: v })} people={staff} allLabel="Choose person / department…" />
+            </Field>
             <Field label="Subject *" error={tried ? errs.subject : ""} className="sm:col-span-2"><Input value={d.subject} placeholder="e.g. Orders not syncing" onChange={(e) => setD({ ...d, subject: e.target.value })} /></Field>
             <Field label="Details" className="sm:col-span-2"><Textarea rows={3} value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} /></Field>
           </div>

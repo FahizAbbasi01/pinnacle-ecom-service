@@ -106,7 +106,7 @@ export function defaultProfiles(): Profile[] {
       id: "accounts", name: "Accounts", panel: "employee", salary: true, approve: false,
       description: "Payroll, salary slips, billing and recoveries.",
       perms: {
-        "crm/clients": P(1), "crm/invoices": P(3), "crm/services": P(1), "crm/recoveries": P(3), "crm/vouchers": P(2),
+        "crm/clients": P(1), "crm/complaints": P(2, "own"), "crm/invoices": P(3), "crm/services": P(1), "crm/recoveries": P(3), "crm/vouchers": P(2),
         "crm/visitors": P(1, "own"), "hrm/employees": P(1), "hrm/attendance": P(1), "hrm/payroll": P(3),
         "hrm/expenses": P(3), "hrm/dues": P(3), "hrm/benefits": P(2), "hrm/tasks": P(2, "own"), "hrm/projects": P(1, "own"),
       },
@@ -125,7 +125,7 @@ export function defaultProfiles(): Profile[] {
       id: "sales", name: "Sales", panel: "employee", salary: false, approve: false,
       description: "Sales officers: their own leads, follow-ups, calls and chats.",
       perms: {
-        "crm/clients": P(2), "crm/leads": P(2, "own"), "crm/complaints": P(1, "own"), "crm/visitors": P(1, "own"),
+        "crm/clients": P(2), "crm/leads": P(2, "own"), "crm/complaints": P(2, "own"), "crm/visitors": P(1, "own"),
         "crm/calls-chats": P(2, "own"), "crm/services": P(1), "crm/invoices": P(1, "own"), "crm/vouchers": P(1, "own"),
         "hrm/employees": P(1, "own"), "hrm/attendance": P(2, "own"), "hrm/tasks": P(2, "own"), "hrm/projects": P(1, "own"),
         "hrm/expenses": P(2, "own"),
@@ -153,7 +153,7 @@ export function defaultProfiles(): Profile[] {
       id: "hr", name: "HR Officer", panel: "employee", salary: false, approve: false,
       description: "Staff records, documents, attendance and HR letters (no salaries).",
       perms: {
-        "crm/services": P(1), "crm/visitors": P(1, "own"), "hrm/employees": P(2), "hrm/attendance": P(3),
+        "crm/services": P(1), "crm/complaints": P(2, "own"), "crm/visitors": P(1, "own"), "hrm/employees": P(2), "hrm/attendance": P(3),
         "hrm/benefits": P(2), "hrm/letters": P(2), "hrm/tasks": P(2, "own"), "hrm/expenses": P(2, "own"),
       },
     },
@@ -166,6 +166,24 @@ export function defaultProfiles(): Profile[] {
       },
     },
   ];
+}
+
+/**
+ * Brings access settings saved by an older version up to date without losing
+ * changes the owner made. v2: every department except General Staff can raise
+ * and pass on tickets.
+ */
+export const ACCESS_VERSION = 2;
+export function migrateAccess<T extends { profiles: Profile[]; version?: number }>(s: T): T {
+  if ((s.version ?? 1) >= ACCESS_VERSION) return s;
+  const ticketFor = ["sales", "accounts", "hr", "reception", "support"];
+  const profiles = s.profiles.map((p) => {
+    if (!ticketFor.includes(p.id)) return p;
+    const cur = p.perms["crm/complaints"];
+    if (cur && cur.level >= 2) return p;
+    return { ...p, perms: { ...p.perms, "crm/complaints": { level: 2 as Level, scope: cur?.scope ?? "own" } } };
+  });
+  return { ...s, profiles, version: ACCESS_VERSION };
 }
 
 /** Sample accounts: User ID PES-001 … with the same demo password. */
