@@ -9,8 +9,8 @@ import { useActor, Pills, PersonSelect, SearchInput } from "@/components/crm/com
 import { AttachPicker, RequestStatusBadge, useRequestPeople } from "@/components/requests/common";
 import { useQueryAction } from "@/components/quick-actions";
 import { Button, Field, Input, Loading, Modal, Select, Textarea } from "@/components/forms";
-import { Card, Empty, PageHeader, Stat } from "@/components/ui";
-import { isActive, REQUEST_STATUS, type Attachment, type InternalRequest, type RequestStatus } from "@/lib/request-types";
+import { Badge, Card, Empty, PageHeader, Stat } from "@/components/ui";
+import { isActive, REQUEST_CATEGORIES, REQUEST_STATUS, type Attachment, type InternalRequest, type RequestStatus } from "@/lib/request-types";
 import { fmtDt } from "@/lib/dates";
 import { useRole } from "@/components/role-context";
 
@@ -27,10 +27,11 @@ export default function RequestsPage() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [who, setWho] = useState("");
+  const [cat, setCat] = useState("");
   const [adding, setAdding] = useState(false);
   const [tried, setTried] = useState(false);
-  const [d, setD] = useState<{ holderId: string; subject: string; details: string; attachments: Attachment[] }>({ holderId: "", subject: "", details: "", attachments: [] });
-  const open = () => { setTried(false); setD({ holderId: "", subject: "", details: "", attachments: [] }); setAdding(true); };
+  const [d, setD] = useState<{ holderId: string; category: string; subject: string; details: string; attachments: Attachment[] }>({ holderId: "", category: "", subject: "", details: "", attachments: [] });
+  const open = () => { setTried(false); setD({ holderId: "", category: "", subject: "", details: "", attachments: [] }); setAdding(true); };
   useQueryAction("new", open);
   useQueryAction("view", (v) => setView(v as View));
 
@@ -46,19 +47,19 @@ export default function RequestsPage() {
     const s = q.trim().toLowerCase();
     const src = v === "mine" ? mine : v === "sent" ? sent : v === "active" ? active : base;
     return src
-      .filter((r) => (!status || r.status === status) && (!who || r.createdById === who || r.holderId === who) &&
+      .filter((r) => (!status || r.status === status) && (!cat || r.category === cat) && (!who || r.createdById === who || r.holderId === who) &&
         (!s || [r.id, r.subject, r.details, nameOf(r.createdById), nameOf(r.holderId)].some((x) => x.toLowerCase().includes(s))))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, v, q, status, who]);
+  }, [base, v, q, status, who, cat]);
 
   if (!rq || !now) return <Loading />;
   const today = fmtToday(now);
-  const errs = { holderId: !d.holderId ? "Choose who to send it to" : "", subject: !d.subject.trim() ? "Write what the request is about" : "" };
+  const errs = { holderId: !d.holderId ? "Choose who to send it to" : "", category: !d.category ? "Choose a category" : "", subject: !d.subject.trim() ? "Write what the request is about" : "" };
   const save = () => {
     setTried(true);
-    if (errs.holderId || errs.subject) return;
-    const id = rq.create({ holderId: d.holderId, subject: d.subject.trim(), details: d.details.trim(), attachments: d.attachments }, me);
+    if (errs.holderId || errs.category || errs.subject) return;
+    const id = rq.create({ holderId: d.holderId, category: d.category, subject: d.subject.trim(), details: d.details.trim(), attachments: d.attachments }, me);
     setAdding(false);
     router.push(`/requests/${id}`);
   };
@@ -68,7 +69,7 @@ export default function RequestsPage() {
     <>
       <PageHeader
         title="Requests & Approvals"
-        subtitle={seesAll ? "Every internal request in the office and what was discussed" : "Ask anyone in the office for something and follow it until it's done"}
+        subtitle={seesAll ? "Internal communication: every request in the office and what was discussed" : "Internal communication: ask anyone in the office and follow it until it's done"}
         right={<Button onClick={open}><Plus size={15} /> New request</Button>}
       />
 
@@ -93,6 +94,8 @@ export default function RequestsPage() {
           <SearchInput value={q} onChange={setQ} placeholder="Search request #, subject, name" />
           <Select value={status} onChange={(e) => setStatus(e.target.value)} className="!w-auto flex-1 sm:!w-48 sm:flex-none"
             options={[{ value: "", label: "Any status" }, ...(Object.keys(REQUEST_STATUS) as RequestStatus[]).map((s) => ({ value: s, label: REQUEST_STATUS[s].label }))]} />
+          <Select value={cat} onChange={(e) => setCat(e.target.value)} className="!w-auto flex-1 sm:!w-56 sm:flex-none"
+            options={[{ value: "", label: "All categories" }, ...REQUEST_CATEGORIES]} />
           {seesAll && <PersonSelect value={who} onChange={setWho} people={withMe(people, me, nameOf)} allLabel="Anyone" className="!w-auto flex-1 sm:!w-48 sm:flex-none" />}
         </div>
         {rows.length === 0 ? <Empty>No requests here</Empty> : (
@@ -110,6 +113,9 @@ export default function RequestsPage() {
           <div className="grid gap-3">
             <Field label="Send to *" error={tried ? errs.holderId : ""} hint="The person who should look at it first. They can forward it if needed.">
               <PersonSelect value={d.holderId} onChange={(x) => setD({ ...d, holderId: x })} people={people} allLabel="Choose a person…" />
+            </Field>
+            <Field label="Category *" error={tried ? errs.category : ""}>
+              <Select value={d.category} onChange={(e) => setD({ ...d, category: e.target.value })} options={[{ value: "", label: "Choose a category…" }, ...REQUEST_CATEGORIES]} />
             </Field>
             <Field label="Subject *" error={tried ? errs.subject : ""}>
               <Input value={d.subject} placeholder="e.g. Advance salary Rs 20,000 / New laptop charger / Approval for client discount" onChange={(e) => setD({ ...d, subject: e.target.value })} />
@@ -144,6 +150,7 @@ function Row({ r, me, nameOf, today }: { r: InternalRequest; me: string; nameOf:
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-semibold text-slate-400">{r.id}</span>
             <RequestStatusBadge s={r.status} />
+            <Badge color="navy">{r.category}</Badge>
             {waiting && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">Your turn</span>}
           </div>
           <div className="mt-1 truncate text-[13px] font-semibold text-navy-900">{r.subject}</div>

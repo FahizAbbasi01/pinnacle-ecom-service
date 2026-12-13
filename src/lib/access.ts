@@ -100,7 +100,7 @@ export function defaultProfiles(): Profile[] {
       description: "Executive manager. Runs CRM and HR day to day; no salaries.",
       perms: {
         ...all(3),
-        "requests": P(2, "own"), "hrm/payroll": NONE, "hrm/dues": P(1), "settings/policy": NONE, "settings/roles": NONE,
+        "requests": P(2, "all"), "hrm/payroll": NONE, "hrm/dues": P(1), "settings/policy": NONE, "settings/roles": NONE,
       },
     },
     {
@@ -174,12 +174,19 @@ export function defaultProfiles(): Profile[] {
  * changes the owner made. v2: every department except General Staff can raise
  * and pass on tickets.
  */
-export const ACCESS_VERSION = 2;
+export const ACCESS_VERSION = 3;
 export function migrateAccess<T extends { profiles: Profile[]; version?: number }>(s: T): T {
-  if ((s.version ?? 1) >= ACCESS_VERSION) return s;
+  const v = s.version ?? 1;
+  if (v >= ACCESS_VERSION) return s;
   const ticketFor = ["sales", "accounts", "hr", "reception", "support"];
   const profiles = s.profiles.map((p) => {
-    if (!ticketFor.includes(p.id)) return p;
+    // v3: Admin reads every internal request (Super Admin always does).
+    if (p.id === "admin") {
+      const cur = p.perms["requests"];
+      if (!cur || cur.scope !== "all") return { ...p, perms: { ...p.perms, requests: { level: Math.max(2, cur?.level ?? 2) as Level, scope: "all" as Scope } } };
+      return p;
+    }
+    if (v >= 2 || !ticketFor.includes(p.id)) return p;
     const cur = p.perms["crm/complaints"];
     if (cur && cur.level >= 2) return p;
     return { ...p, perms: { ...p.perms, "crm/complaints": { level: 2 as Level, scope: cur?.scope ?? "own" } } };

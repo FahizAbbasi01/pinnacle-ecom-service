@@ -42,6 +42,7 @@ export function RequestsCard() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="truncate text-[13px] font-semibold text-navy-900">{r.subject}</span>
                       <RequestStatusBadge s={r.status} />
+                      <span className="text-[11px] text-slate-400">{r.category}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
                       {nameOf(r.createdById)} <ArrowRight size={11} /> <b className="font-semibold text-navy-800">{r.holderId === me ? "You" : nameOf(r.holderId)}</b> · {fmtDt(r.updatedAt, today)}

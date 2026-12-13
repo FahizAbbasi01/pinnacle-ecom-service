@@ -12,7 +12,7 @@ import { dt } from "@/lib/dates";
 import { useRole } from "./role-context";
 import { useOffice } from "./office-store";
 
-const KEY = "pinnacle.requests.v1";
+const KEY = "pinnacle.requests.v2";
 
 type State = { requests: InternalRequest[]; seq: number };
 
@@ -23,7 +23,7 @@ function seed(now: Date): State {
     ({ id, at: hoursAgo(now, h), byId, kind: "message", text, ...extra });
   const r: InternalRequest[] = [
     {
-      id: "RQ-104", subject: "Advance salary Rs 25,000", details: "Need an advance for my sister's wedding. Can be cut in 5 monthly parts.",
+      id: "RQ-104", subject: "Advance salary Rs 25,000", category: "HR, Leave & Attendance", details: "Need an advance for my sister's wedding. Can be cut in 5 monthly parts.",
       createdById: "E11", createdAt: hoursAgo(now, 30), sentToId: "E03", holderId: "E01", status: "discussion", updatedAt: hoursAgo(now, 3), attachments: [],
       people: ["E11", "E03", "E02", "E01"],
       messages: [
@@ -33,18 +33,18 @@ function seed(now: Date): State {
       ],
     },
     {
-      id: "RQ-105", subject: "New headset for support desk", details: "My headset mic is broken; customers can't hear me on calls.",
+      id: "RQ-105", subject: "New headset for support desk", category: "Budget & Expense Approval", details: "My headset mic is broken; customers can't hear me on calls.",
       createdById: "E12", createdAt: hoursAgo(now, 6), sentToId: "E04", holderId: "E04", status: "open", updatedAt: hoursAgo(now, 6), attachments: [],
       people: ["E12", "E04"], messages: [],
     },
     {
-      id: "RQ-106", subject: "Approval to give Metro Bakers one free month", details: "Client is unhappy about the listing delay. Suggest one month of management free to keep them.",
+      id: "RQ-106", subject: "Approval to give Metro Bakers one free month", category: "Special Offers & Promotions", details: "Client is unhappy about the listing delay. Suggest one month of management free to keep them.",
       createdById: "E07", createdAt: hoursAgo(now, 4), sentToId: "E03", holderId: "E03", status: "working", updatedAt: hoursAgo(now, 2), attachments: [],
       people: ["E07", "E03"],
       messages: [msg("m4", 2, "E03", "Checking their payment history first.", { kind: "status", status: "working" })],
     },
     {
-      id: "RQ-101", subject: "Printer toner for accounts", details: "Toner finished. Need 2 cartridges (HP 26A).",
+      id: "RQ-101", subject: "Printer toner for accounts", category: "Inventory, Stock & Fulfillment", details: "Toner finished. Need 2 cartridges (HP 26A).",
       createdById: "E06", createdAt: hoursAgo(now, 75), sentToId: "E02", holderId: "E02", status: "resolved", updatedAt: hoursAgo(now, 50), attachments: [],
       people: ["E06", "E02"],
       messages: [msg("m5", 50, "E02", "Bought and handed over to Fatima.", { kind: "status", status: "resolved" })],
@@ -53,7 +53,7 @@ function seed(now: Date): State {
   return { requests: r, seq: 107 };
 }
 
-type NewRequest = { subject: string; details: string; holderId: string; attachments: Attachment[] };
+type NewRequest = { subject: string; category: string; details: string; holderId: string; attachments: Attachment[] };
 
 type Ctx = {
   requests: InternalRequest[];
@@ -113,7 +113,7 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
         const id = `RQ-${s.seq}`;
         const at = dt(new Date());
         const r: InternalRequest = {
-          id, subject: n.subject, details: n.details, createdById: byId, createdAt: at, sentToId: n.holderId, holderId: n.holderId,
+          id, subject: n.subject, category: n.category, details: n.details, createdById: byId, createdAt: at, sentToId: n.holderId, holderId: n.holderId,
           status: "open", updatedAt: at, attachments: n.attachments, messages: [], people: [...new Set([byId, n.holderId])],
         };
         update((st) => ({ requests: [r, ...st.requests], seq: st.seq + 1 }));

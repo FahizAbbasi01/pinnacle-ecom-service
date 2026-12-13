@@ -65,7 +65,7 @@ export const NAV: NavGroup[] = [
         labels: { superadmin: "Requests & Approvals", admin: "Requests & Approvals", employee: "Requests & Approvals" },
         summary: {
           superadmin: "Every internal request in the office with its full discussion.",
-          admin: "Send requests and act on the ones sent to you.",
+          admin: "Every internal request and its discussion; act on the ones sent to you.",
           employee: "Send a request with files to anyone and follow its progress.",
         },
       },

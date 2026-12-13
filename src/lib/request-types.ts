@@ -16,6 +16,20 @@ export const REQUEST_STATUS: Record<RequestStatus, { label: string; color: "blue
   closed: { label: "Closed", color: "gray", hint: "Closed without completing" },
 };
 
+export const REQUEST_CATEGORIES = [
+  "Special Offers & Promotions",
+  "Pricing & Commercial Terms",
+  "Budget & Expense Approval",
+  "Vendor & Partner Deals",
+  "Client Proposals & Contracts",
+  "Campaign & Marketing Launch",
+  "Inventory, Stock & Fulfillment",
+  "Operations & Process Change",
+  "HR, Leave & Attendance",
+  "Urgent Escalation / Clarification",
+  "Other",
+] as const;
+
 export const isActive = (s: RequestStatus) => s !== "resolved" && s !== "closed";
 
 export interface Attachment {
@@ -43,6 +57,8 @@ export interface RequestMessage {
 export interface InternalRequest {
   id: string;
   subject: string;
+  /** One of REQUEST_CATEGORIES. */
+  category: string;
   details: string;
   createdById: string;
   createdAt: string;

@@ -8,7 +8,7 @@ import { useActor, PersonSelect } from "@/components/crm/common";
 import { AttachPicker, AttachmentList, RequestStatusBadge, useRequestPeople } from "@/components/requests/common";
 import { Avatar } from "@/components/hr/common";
 import { Button, Field, Loading, Modal, Textarea } from "@/components/forms";
-import { Card, Empty } from "@/components/ui";
+import { Badge, Card, Empty } from "@/components/ui";
 import { useRole } from "@/components/role-context";
 import { isActive, REQUEST_STATUS, type Attachment, type RequestStatus } from "@/lib/request-types";
 import { fmtDt } from "@/lib/dates";
@@ -58,6 +58,7 @@ export default function RequestPage({ params }: { params: Promise<{ id: string }
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-semibold text-slate-400">{r.id}</span>
           <RequestStatusBadge s={r.status} />
+          <Badge color="navy">{r.category}</Badge>
           {r.holderId === me && active && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">Your turn</span>}
         </div>
         <h1 className="mt-1.5 text-lg font-bold text-navy-900">{r.subject}</h1>

@@ -52,6 +52,7 @@ export const MODULE_TONE: Record<string, Tone> = {
 export const MODULE_HELP: Record<string, { all?: string } & Partial<Record<Role, string>>> = {
   requests: {
     all: "Ask anyone in the office for something – an advance, a purchase, a decision. Attach files, discuss, forward, then mark it Resolved or Closed.",
+    admin: "Every internal request in the office and its full discussion. You act on the ones sent to you.",
     superadmin: "Every internal request and its full discussion. See what is being asked, who has it now and what was said.",
   },
   "crm/clients": {
