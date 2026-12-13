@@ -1,6 +1,7 @@
 "use client";
 
 import { QuickActions } from "../quick-actions";
+import { RequestsCard } from "../requests/widget";
 import { Target, AlertTriangle, FolderKanban, Wallet } from "lucide-react";
 import {
   getAttendanceToday, getApprovals, getFinance, getLeads, getOpenTickets, getProjects, employeeName,
@@ -57,6 +58,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
       </Hero>
 
       <QuickActions />
+      <RequestsCard />
 
       {breached.length > 0 && (
         <div className="mb-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-800">

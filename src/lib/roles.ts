@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Contact, Target, MessageSquareWarning, DoorOpen, PhoneCall,
   FileText, Tags, HandCoins, BadgePercent, IdCard, CalendarCheck, Wallet,
   ListTodo, FolderKanban, Boxes, Receipt, CheckCheck, HeartHandshake,
-  FileSignature, Settings, ShieldCheck,
+  FileSignature, Settings, ShieldCheck, Send,
 } from "lucide-react";
 
 export type Role = "superadmin" | "admin" | "employee";
@@ -60,6 +60,15 @@ export const NAV: NavGroup[] = [
     title: "Overview",
     items: [
       { slug: "dashboard", icon: LayoutDashboard, labels: all("Dashboard"), phase: 1, summary: {} },
+      {
+        slug: "requests", icon: Send, phase: 1,
+        labels: { superadmin: "Requests & Approvals", admin: "Requests & Approvals", employee: "Requests & Approvals" },
+        summary: {
+          superadmin: "Every internal request in the office with its full discussion.",
+          admin: "Send requests and act on the ones sent to you.",
+          employee: "Send a request with files to anyone and follow its progress.",
+        },
+      },
     ],
   },
   {

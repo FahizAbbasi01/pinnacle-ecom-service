@@ -23,6 +23,7 @@ export const TONE: Record<Tone, { chip: string; solid: string; soft: string; tex
 
 export const MODULE_TONE: Record<string, Tone> = {
   dashboard: "teal",
+  requests: "indigo",
   "crm/clients": "sky",
   "crm/leads": "violet",
   "crm/complaints": "rose",
@@ -49,6 +50,10 @@ export const MODULE_TONE: Record<string, Tone> = {
 
 /** One simple sentence per page: what it is for. A role-specific line wins over the general one. */
 export const MODULE_HELP: Record<string, { all?: string } & Partial<Record<Role, string>>> = {
+  requests: {
+    all: "Ask anyone in the office for something – an advance, a purchase, a decision. Attach files, discuss, forward, then mark it Resolved or Closed.",
+    superadmin: "Every internal request and its full discussion. See what is being asked, who has it now and what was said.",
+  },
   "crm/clients": {
     all: "Your customers. Tap a client to see everything about them – leads, complaints, calls and chats.",
     employee: "Customers you work with. Tap one to see their details and history.",

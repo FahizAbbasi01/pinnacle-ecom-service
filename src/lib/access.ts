@@ -28,6 +28,7 @@ export const SCOPES: { value: Scope; label: string }[] = [
 
 /** Every module that permissions apply to, in menu order. */
 export const PERM_MODULES: { slug: string; label: string; group: string; scoped: boolean }[] = [
+  { slug: "requests", label: "Requests & Approvals", group: "Office", scoped: true },
   { slug: "crm/clients", label: "Client Profiles", group: "CRM", scoped: true },
   { slug: "crm/leads", label: "Leads", group: "CRM", scoped: true },
   { slug: "crm/complaints", label: "Complaints & Queries", group: "CRM", scoped: true },
@@ -99,7 +100,7 @@ export function defaultProfiles(): Profile[] {
       description: "Executive manager. Runs CRM and HR day to day; no salaries.",
       perms: {
         ...all(3),
-        "hrm/payroll": NONE, "hrm/dues": P(1), "settings/policy": NONE, "settings/roles": NONE,
+        "requests": P(2, "own"), "hrm/payroll": NONE, "hrm/dues": P(1), "settings/policy": NONE, "settings/roles": NONE,
       },
     },
     {
@@ -210,6 +211,8 @@ export function defaultAccounts(): Record<string, Account> {
 export function effectivePerm(profile: Profile | undefined, account: Account | undefined, slug: string): ModulePerm {
   if (profile?.id === "superadmin") return { level: 3, scope: "all" };
   const p = account?.overrides[slug] ?? profile?.perms[slug] ?? NONE;
+  // Everyone can send requests and take part in the ones they are in.
+  if (slug === "requests" && p.level < 2) return { level: 2, scope: p.level >= 1 ? p.scope : "own" };
   if (slug === "hrm/employees" && p.level < 1) return { level: 1, scope: "own" };
   if (slug === "hrm/attendance" && p.level < 2 && p.scope === "own") return { level: 2, scope: "own" };
   if (slug === "hrm/attendance" && p.level < 1) return { level: 2, scope: "own" };

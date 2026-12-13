@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
-  LogIn, CalendarPlus, Target, PhoneCall, MessageSquareWarning, Wrench, DoorOpen, UserPlus, CheckCheck, Contact, CalendarCheck,
+  LogIn, CalendarPlus, Target, PhoneCall, MessageSquareWarning, Wrench, DoorOpen, UserPlus, CheckCheck, Contact, CalendarCheck, Send,
 } from "lucide-react";
 import type { Role } from "@/lib/roles";
 import { TONE, type Tone } from "@/lib/module-meta";
@@ -20,6 +20,7 @@ export const QUICK_ACTIONS: Record<Role, Action[]> = {
   employee: [
     { label: "Check in / out", hint: "Mark your attendance", href: "/hrm/attendance", icon: LogIn, tone: "emerald" },
     { label: "Apply for leave", hint: "Casual, sick or short", href: "/hrm/attendance?leave=1", icon: CalendarPlus, tone: "sky" },
+    { label: "Send a request", hint: "Advance, purchase, approval…", href: "/requests?new=1", icon: Send, tone: "indigo" },
     { label: "Visitor IN", hint: "Someone arrived at office", href: "/crm/visitors?new=1", icon: DoorOpen, tone: "amber", need: ["crm/visitors", 2] },
     { label: "Add a lead", hint: "A new possible customer", href: "/crm/leads?new=1", icon: Target, tone: "violet", need: ["crm/leads", 2] },
     { label: "Log a call", hint: "After talking to a client", href: "/crm/calls-chats?new=1", icon: PhoneCall, tone: "teal", need: ["crm/calls-chats", 2] },
@@ -29,6 +30,7 @@ export const QUICK_ACTIONS: Record<Role, Action[]> = {
   ],
 
   admin: [
+    { label: "Send a request", hint: "Ask anyone for approval", href: "/requests?new=1", icon: Send, tone: "indigo" },
     { label: "Add a lead", hint: "A new possible customer", href: "/crm/leads?new=1", icon: Target, tone: "violet", need: ["crm/leads", 2] },
     { label: "New complaint", hint: "Complaint, query or request", href: "/crm/complaints?new=1", icon: MessageSquareWarning, tone: "rose", need: ["crm/complaints", 2] },
     { label: "Visitor IN", hint: "Someone arrived at office", href: "/crm/visitors?new=1", icon: DoorOpen, tone: "amber", need: ["crm/visitors", 2] },
@@ -37,6 +39,7 @@ export const QUICK_ACTIONS: Record<Role, Action[]> = {
     { label: "Add employee", hint: "New staff member", href: "/hrm/employees/new", icon: UserPlus, tone: "blue", need: ["hrm/employees", 2] },
   ],
   superadmin: [
+    { label: "Requests & approvals", hint: "All internal requests", href: "/requests", icon: Send, tone: "indigo" },
     { label: "Leave requests", hint: "Final approvals", href: "/hrm/attendance?tab=leaves", icon: CheckCheck, tone: "emerald" },
     { label: "Late complaints", hint: "Past their deadline", href: "/crm/complaints?view=overdue", icon: MessageSquareWarning, tone: "rose", need: ["crm/complaints", 1] },
     { label: "Today's attendance", hint: "Who is in, who is late", href: "/hrm/attendance", icon: CalendarCheck, tone: "teal" },

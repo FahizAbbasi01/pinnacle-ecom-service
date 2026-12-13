@@ -75,6 +75,6 @@ export interface Notification {
   text: string;
   href: string;
   at: string;
-  kind: "visitor" | "lead" | "ticket" | "leave" | "correction" | "profile" | "info";
+  kind: "visitor" | "lead" | "ticket" | "leave" | "correction" | "profile" | "request" | "info";
   readBy: string[];
 }

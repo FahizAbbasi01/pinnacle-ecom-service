@@ -1,0 +1,172 @@
+"use client";
+
+/**
+ * REQUESTS STORE (sample mode)
+ * Internal requests & approvals with their discussion. Saved in this browser
+ * until the database is connected.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { Attachment, InternalRequest, RequestMessage, RequestStatus } from "@/lib/request-types";
+import { REQUEST_STATUS } from "@/lib/request-types";
+import { dt } from "@/lib/dates";
+import { useRole } from "./role-context";
+import { useOffice } from "./office-store";
+
+const KEY = "pinnacle.requests.v1";
+
+type State = { requests: InternalRequest[]; seq: number };
+
+const hoursAgo = (now: Date, h: number) => dt(new Date(now.getTime() - h * 3600_000));
+
+function seed(now: Date): State {
+  const msg = (id: string, h: number, byId: string, text: string, extra: Partial<RequestMessage> = {}): RequestMessage =>
+    ({ id, at: hoursAgo(now, h), byId, kind: "message", text, ...extra });
+  const r: InternalRequest[] = [
+    {
+      id: "RQ-104", subject: "Advance salary Rs 25,000", details: "Need an advance for my sister's wedding. Can be cut in 5 monthly parts.",
+      createdById: "E11", createdAt: hoursAgo(now, 30), sentToId: "E03", holderId: "E01", status: "discussion", updatedAt: hoursAgo(now, 3), attachments: [],
+      people: ["E11", "E03", "E02", "E01"],
+      messages: [
+        msg("m1", 28, "E03", "Owais is a regular performer. Recommended. Forwarding to Admin.", { kind: "forward", toId: "E02" }),
+        msg("m2", 20, "E02", "No previous advance pending. Forwarding to Sir for final OK.", { kind: "forward", toId: "E01" }),
+        msg("m3", 3, "E01", "OK in principle. Make it 4 parts instead of 5.", { kind: "status", status: "discussion" }),
+      ],
+    },
+    {
+      id: "RQ-105", subject: "New headset for support desk", details: "My headset mic is broken; customers can't hear me on calls.",
+      createdById: "E12", createdAt: hoursAgo(now, 6), sentToId: "E04", holderId: "E04", status: "open", updatedAt: hoursAgo(now, 6), attachments: [],
+      people: ["E12", "E04"], messages: [],
+    },
+    {
+      id: "RQ-106", subject: "Approval to give Metro Bakers one free month", details: "Client is unhappy about the listing delay. Suggest one month of management free to keep them.",
+      createdById: "E07", createdAt: hoursAgo(now, 4), sentToId: "E03", holderId: "E03", status: "working", updatedAt: hoursAgo(now, 2), attachments: [],
+      people: ["E07", "E03"],
+      messages: [msg("m4", 2, "E03", "Checking their payment history first.", { kind: "status", status: "working" })],
+    },
+    {
+      id: "RQ-101", subject: "Printer toner for accounts", details: "Toner finished. Need 2 cartridges (HP 26A).",
+      createdById: "E06", createdAt: hoursAgo(now, 75), sentToId: "E02", holderId: "E02", status: "resolved", updatedAt: hoursAgo(now, 50), attachments: [],
+      people: ["E06", "E02"],
+      messages: [msg("m5", 50, "E02", "Bought and handed over to Fatima.", { kind: "status", status: "resolved" })],
+    },
+  ];
+  return { requests: r, seq: 107 };
+}
+
+type NewRequest = { subject: string; details: string; holderId: string; attachments: Attachment[] };
+
+type Ctx = {
+  requests: InternalRequest[];
+  get: (id: string) => InternalRequest | undefined;
+  create: (r: NewRequest, byId: string) => string;
+  reply: (id: string, byId: string, text: string, attachments?: Attachment[]) => void;
+  forward: (id: string, byId: string, toId: string, text: string) => void;
+  setStatus: (id: string, byId: string, status: RequestStatus, text: string) => void;
+  reset: () => void;
+};
+
+const RequestsContext = createContext<Ctx | null>(null);
+
+export function RequestsProvider({ children }: { children: React.ReactNode }) {
+  const { now } = useRole();
+  const office = useOffice();
+  const [state, setState] = useState<State | null>(null);
+
+  useEffect(() => {
+    if (!now || state) return;
+    let loaded: State | null = null;
+    try { const raw = localStorage.getItem(KEY); if (raw) loaded = JSON.parse(raw); } catch {}
+    setState(loaded ?? seed(now));
+  }, [now, state]);
+
+  const save = useCallback((s: State) => {
+    try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
+  }, []);
+
+  const update = useCallback((fn: (s: State) => State) => {
+    setState((prev) => {
+      if (!prev) return prev;
+      const next = fn(prev);
+      if (!save(next)) {
+        // Browser storage full (big attachments). Keep the text, drop the newest files.
+        alertOnce();
+      }
+      return next;
+    });
+  }, [save]);
+
+  const value = useMemo<Ctx | null>(() => {
+    if (!state) return null;
+    const s = state;
+    const find = (id: string) => s.requests.find((r) => r.id === id);
+    const tell = (to: string[], text: string, id: string) => {
+      for (const p of new Set(to)) office?.notify({ to: p, text, href: `/requests/${id}`, kind: "request" });
+    };
+    const patch = (id: string, fn: (r: InternalRequest) => InternalRequest) =>
+      update((st) => ({ ...st, requests: st.requests.map((r) => (r.id === id ? fn(r) : r)) }));
+    const mid = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+    return {
+      requests: s.requests,
+      get: find,
+      create: (n, byId) => {
+        const id = `RQ-${s.seq}`;
+        const at = dt(new Date());
+        const r: InternalRequest = {
+          id, subject: n.subject, details: n.details, createdById: byId, createdAt: at, sentToId: n.holderId, holderId: n.holderId,
+          status: "open", updatedAt: at, attachments: n.attachments, messages: [], people: [...new Set([byId, n.holderId])],
+        };
+        update((st) => ({ requests: [r, ...st.requests], seq: st.seq + 1 }));
+        if (n.holderId !== byId) tell([n.holderId], `New request (${id}): ${n.subject}`, id);
+        return id;
+      },
+      reply: (id, byId, text, attachments) => {
+        const r = find(id);
+        if (!r) return;
+        patch(id, (x) => ({
+          ...x, updatedAt: dt(new Date()), people: [...new Set([...x.people, byId])],
+          status: x.status === "open" && byId === x.holderId ? "discussion" : x.status,
+          messages: [...x.messages, { id: mid(), at: dt(new Date()), byId, kind: "message", text, attachments: attachments?.length ? attachments : undefined }],
+        }));
+        tell([r.createdById, r.holderId].filter((p) => p !== byId), `New message on ${id}: ${r.subject}`, id);
+      },
+      forward: (id, byId, toId, text) => {
+        const r = find(id);
+        if (!r || toId === r.holderId) return;
+        patch(id, (x) => ({
+          ...x, holderId: toId, updatedAt: dt(new Date()), people: [...new Set([...x.people, byId, toId])],
+          status: x.status === "open" ? "open" : x.status,
+          messages: [...x.messages, { id: mid(), at: dt(new Date()), byId, kind: "forward", toId, text }],
+        }));
+        tell([toId], `Request forwarded to you (${id}): ${r.subject}`, id);
+        if (r.createdById !== byId && r.createdById !== toId) tell([r.createdById], `Your request ${id} was forwarded.`, id);
+      },
+      setStatus: (id, byId, status, text) => {
+        const r = find(id);
+        if (!r || r.status === status) return;
+        patch(id, (x) => ({
+          ...x, status, updatedAt: dt(new Date()), people: [...new Set([...x.people, byId])],
+          messages: [...x.messages, { id: mid(), at: dt(new Date()), byId, kind: "status", status, text }],
+        }));
+        if (r.createdById !== byId) tell([r.createdById], `Your request ${id} is now: ${REQUEST_STATUS[status].label}`, id);
+      },
+      reset: () => {
+        try { localStorage.removeItem(KEY); } catch {}
+        setState(seed(new Date()));
+      },
+    };
+  }, [state, update, office]);
+
+  return <RequestsContext.Provider value={value}>{children}</RequestsContext.Provider>;
+}
+
+let warned = false;
+function alertOnce() {
+  if (warned) return;
+  warned = true;
+  console.warn("Browser storage is full: attachments are too big for sample mode.");
+}
+
+export function useRequests() {
+  return useContext(RequestsContext);
+}

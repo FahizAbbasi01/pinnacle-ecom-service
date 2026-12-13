@@ -1,6 +1,7 @@
 "use client";
 
 import { QuickActions } from "../quick-actions";
+import { RequestsCard } from "../requests/widget";
 import { Phone, MessageCircle, Clock } from "lucide-react";
 import {
   getAttendanceToday, getApprovals, getFollowUpsToday, getOpenTickets, getTasks, getVisitorsToday, employeeName,
@@ -49,6 +50,7 @@ export function AdminDashboard({ now }: { now: Date }) {
       </Hero>
 
       <QuickActions />
+      <RequestsCard />
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Card title="Daily attendance" action={{ label: "Attendance sheet", href: "/hrm/attendance" }}>

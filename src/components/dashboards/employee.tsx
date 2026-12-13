@@ -1,6 +1,7 @@
 "use client";
 
 import { QuickActions } from "../quick-actions";
+import { RequestsCard } from "../requests/widget";
 import { useState } from "react";
 import { Phone, MessageCircle, Megaphone, CheckCircle2, UserPlus } from "lucide-react";
 import {
@@ -72,6 +73,7 @@ export function EmployeeDashboard({ now }: { now: Date }) {
       </Hero>
 
       <QuickActions />
+      <RequestsCard />
 
       {toApprove.length > 0 && (
         <Card title={`Waiting for your approval (${toApprove.length})`} className="mb-4" action={{ label: "All requests", href: "/hrm/attendance?tab=leaves" }}>

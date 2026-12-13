@@ -5,6 +5,7 @@ import { Shell } from "@/components/shell";
 import { HRProvider } from "@/components/hr-store";
 import { CRMProvider } from "@/components/crm-store";
 import { OfficeProvider } from "@/components/office-store";
+import { RequestsProvider } from "@/components/requests-store";
 
 export const metadata: Metadata = {
   title: "Pinnacle Office",
@@ -27,7 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <OfficeProvider>
             <HRProvider>
               <CRMProvider>
-                <Shell>{children}</Shell>
+                <RequestsProvider>
+                  <Shell>{children}</Shell>
+                </RequestsProvider>
               </CRMProvider>
             </HRProvider>
           </OfficeProvider>
