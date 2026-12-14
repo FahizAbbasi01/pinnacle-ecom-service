@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
-  LogIn, CalendarPlus, Target, PhoneCall, MessageSquareWarning, Wrench, DoorOpen, UserPlus, CheckCheck, Contact, CalendarCheck, Send,
+  LogIn, CalendarPlus, Target, FileText, PhoneCall, MessageSquareWarning, Wrench, DoorOpen, UserPlus, CheckCheck, Contact, CalendarCheck, Send,
 } from "lucide-react";
 import type { Role } from "@/lib/roles";
 import { TONE, type Tone } from "@/lib/module-meta";
@@ -23,6 +23,7 @@ export const QUICK_ACTIONS: Record<Role, Action[]> = {
     { label: "Send a request", hint: "Advance, purchase, approval…", href: "/requests?new=1", icon: Send, tone: "indigo" },
     { label: "Visitor IN", hint: "Someone arrived at office", href: "/crm/visitors?new=1", icon: DoorOpen, tone: "amber", need: ["crm/visitors", 2] },
     { label: "Add a lead", hint: "A new possible customer", href: "/crm/leads?new=1", icon: Target, tone: "violet", need: ["crm/leads", 2] },
+    { label: "Make a quotation", hint: "Price offer for a client", href: "/crm/invoices/new?kind=quotation", icon: FileText, tone: "indigo", need: ["crm/invoices", 2] },
     { label: "Log a call", hint: "After talking to a client", href: "/crm/calls-chats?new=1", icon: PhoneCall, tone: "teal", need: ["crm/calls-chats", 2] },
     { label: "My complaints", hint: "Fix the red ones first", href: "/crm/complaints", icon: MessageSquareWarning, tone: "rose", need: ["crm/complaints", 1] },
     { label: "Add client", hint: "New customer profile", href: "/crm/clients?new=1", icon: Contact, tone: "sky", need: ["crm/clients", 2] },

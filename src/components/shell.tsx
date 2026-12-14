@@ -11,6 +11,7 @@ import { useRole } from "./role-context";
 import { useHR } from "./hr-store";
 import { useCRM } from "./crm-store";
 import { useRequests } from "./requests-store";
+import { useBilling } from "./billing-store";
 import { useOffice } from "./office-store";
 import { LoginPage } from "./login";
 import { MODULE_TONE, TONE } from "@/lib/module-meta";
@@ -49,7 +50,7 @@ function NotificationBell() {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
-  const mine = (office?.notifications ?? []).filter((n) => n.to === me || n.to === `role:${role}`);
+  const mine = (office?.notifications ?? []).filter((n) => n.to === me || n.to === `role:${role}` || n.to === "all");
   const unread = mine.filter((n) => !n.readBy.includes(me));
   const today = new Date().toISOString().slice(0, 10);
 
@@ -154,12 +155,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const r = useRole();
   const { role, perm, can, ready, sessionId, viewingAs, viewAs, me } = r;
   const pathname = usePathname();
+  /** Quotations, invoices, receipts, salary slips and HR letters print with their own letterhead. */
+  const ownLetterhead = /^\/(crm\/invoices\/(?!new)[^/]+|hrm\/payroll\/slip|hrm\/letters\/(?!new)[^/]+)/.test(pathname);
   const [more, setMore] = useState(false);
   const [quick, setQuick] = useState(false);
   const hr = useHR();
   const crm = useCRM();
   const office = useOffice();
   const requests = useRequests();
+  const billing = useBilling();
 
   useEffect(() => { setMore(false); setQuick(false); }, [pathname]);
 
@@ -208,7 +212,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const resetLink = (
     <button
-      onClick={() => { if (confirm("Reset all sample data? Your changes in this browser will be lost.")) { hr?.resetSample(); crm?.reset(); office?.reset(); requests?.reset(); } }}
+      onClick={() => { if (confirm("Reset all sample data? Your changes in this browser will be lost.")) { hr?.resetSample(); crm?.reset(); office?.reset(); requests?.reset(); billing?.reset(); } }}
       className="text-[11px] text-white/35 hover:text-white/70"
     >
       Sample data · Reset
@@ -253,8 +257,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           )}
         </header>
 
-        {/* Printed page header (only on paper / PDF) */}
-        <div className="hidden print:mb-4 print:flex print:items-center print:gap-4 print:border-b-2 print:border-navy-900 print:pb-3">
+        {/* Printed page header (only on paper / PDF). Documents with their own letterhead skip it. */}
+        <div className={`hidden ${ownLetterhead ? "" : "print:flex"} print:mb-4 print:items-center print:gap-4 print:border-b-2 print:border-navy-900 print:pb-3`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo-full.svg" alt="Pinnacle Ecom Service" className="h-16 w-auto" />
           <div className="flex-1">

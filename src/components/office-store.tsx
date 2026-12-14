@@ -71,7 +71,7 @@ type Ctx = State & {
   savePolicy: (p: Policy, changes: string[]) => void;
   saveService: (s: Omit<Service, "updatedAt" | "updatedBy">) => void;
   deleteService: (id: string) => void;
-  /** Send a notification to an employee id or to "role:admin" / "role:superadmin". */
+  /** Send a notification to an employee id, "role:admin" / "role:superadmin", or "all". */
   notify: (n: Omit<Notification, "id" | "at" | "readBy">) => void;
   markRead: (ids: string[], who: string) => void;
   reset: () => void;

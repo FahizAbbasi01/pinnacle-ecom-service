@@ -56,7 +56,12 @@ export interface Service {
   category: string;
   price: number;
   unit: string;
+  /** Description: what is included and how it is delivered. */
   notes: string;
+  /** Payment terms (from the company T&C). Missing = worked out from the category. */
+  payTerms?: "split_20_50_30" | "advance_100" | "plan";
+  /** Bank account shown on invoices for this service (missing = primary account). */
+  bankId?: string;
   updatedAt: string;
   updatedBy: string;
 }
@@ -64,7 +69,7 @@ export interface Service {
 export interface ChangeLog {
   at: string;
   byId: string;
-  area: "Office Policy" | "Service Charges";
+  area: "Office Policy" | "Service Charges" | "Billing Settings";
   text: string;
 }
 
@@ -75,6 +80,6 @@ export interface Notification {
   text: string;
   href: string;
   at: string;
-  kind: "visitor" | "lead" | "ticket" | "leave" | "correction" | "profile" | "request" | "info";
+  kind: "visitor" | "lead" | "ticket" | "leave" | "correction" | "profile" | "request" | "billing" | "notice" | "payroll" | "info";
   readBy: string[];
 }

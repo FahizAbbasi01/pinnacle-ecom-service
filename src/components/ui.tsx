@@ -102,7 +102,7 @@ export function Card({
   title, action, children, className = "", bodyClass = "p-4 sm:p-5",
 }: {
   title?: string;
-  action?: { label: string; href: string };
+  action?: { label: string; href: string } | { label: string; onClick: () => void };
   children: React.ReactNode;
   className?: string;
   bodyClass?: string;
@@ -115,11 +115,15 @@ export function Card({
             <span className="h-3.5 w-1 rounded-full bg-brand-500" />
             {title}
           </h2>
-          {action && (
-            <Link href={action.href} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50">
+          {action && ("href" in action ? (
+            <Link href={action.href} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50 print:hidden">
               {action.label} <ArrowRight size={12} />
             </Link>
-          )}
+          ) : (
+            <button type="button" onClick={action.onClick} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50 print:hidden">
+              + {action.label}
+            </button>
+          ))}
         </div>
       )}
       <div className={bodyClass}>{children}</div>

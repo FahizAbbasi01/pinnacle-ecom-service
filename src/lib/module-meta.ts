@@ -24,6 +24,8 @@ export const TONE: Record<Tone, { chip: string; solid: string; soft: string; tex
 export const MODULE_TONE: Record<string, Tone> = {
   dashboard: "teal",
   requests: "indigo",
+  notices: "orange",
+  "settings/billing": "slate",
   "crm/clients": "sky",
   "crm/leads": "violet",
   "crm/complaints": "rose",
@@ -50,6 +52,23 @@ export const MODULE_TONE: Record<string, Tone> = {
 
 /** One simple sentence per page: what it is for. A role-specific line wins over the general one. */
 export const MODULE_HELP: Record<string, { all?: string } & Partial<Record<Role, string>>> = {
+  notices: {
+    all: "Announcements from the management. New notices also appear in your bell.",
+    superadmin: "Post announcements for all staff. Pin important ones to the top.",
+    admin: "Post announcements for all staff. Pin important ones to the top.",
+  },
+  "settings/billing": {
+    all: "Company details, bank accounts, tax, terms & conditions, discount limits and who approves cancellations and instalments. These appear on every quotation and invoice.",
+  },
+  "crm/invoices": {
+    all: "Make a quotation first. When the client agrees, turn it into an invoice. Invoices can't be deleted – ask for cancellation with a reason.",
+  },
+  "crm/recoveries": {
+    all: "Money still to be received on invoices, by who is responsible. Red = instalment date passed.",
+  },
+  "crm/vouchers": {
+    all: "One-time discount vouchers linked to the customer's phone number. Each voucher has its own code and expiry date.",
+  },
   requests: {
     all: "Ask anyone in the office for something – an advance, a purchase, a decision. Attach files, discuss, forward, then mark it Resolved or Closed.",
     admin: "Every internal request in the office and its full discussion. You act on the ones sent to you.",

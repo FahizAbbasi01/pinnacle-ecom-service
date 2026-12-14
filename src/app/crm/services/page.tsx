@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Pencil, Plus, Trash2, Lock } from "lucide-react";
 import { useOffice } from "@/components/office-store";
 import { useHR } from "@/components/hr-store";
+import { useBilling } from "@/components/billing-store";
+import { PAY_TERMS, termsOf, type PayTerms } from "@/lib/billing-types";
 import { useActor, SearchInput } from "@/components/crm/common";
 import { Button, Field, Input, Loading, Modal, Select, Textarea } from "@/components/forms";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
@@ -17,6 +19,7 @@ type Draft = Omit<Service, "updatedAt" | "updatedBy">;
 export default function ServicesPage() {
   const office = useOffice();
   const hr = useHR();
+  const billing = useBilling();
   const { can, nameOf } = useActor();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
@@ -60,7 +63,11 @@ export default function ServicesPage() {
                 <li key={x.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold text-navy-900">{x.name}</div>
-                    {x.notes && <div className="text-xs text-slate-500">{x.notes}</div>}
+                    {x.notes && <div className="whitespace-pre-line text-xs text-slate-500">{x.notes}</div>}
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      <Badge color="navy">{PAY_TERMS[termsOf(x)].short}</Badge>
+                      {x.bankId && billing?.bank(x.bankId) && <Badge color="gray">{billing.bank(x.bankId)!.bankName}</Badge>}
+                    </div>
                     <div className="text-[11px] text-slate-400 print:hidden">Updated {fmtDt(x.updatedAt, hr.today)} by {nameOf(x.updatedBy)}</div>
                   </div>
                   <div className="text-right">
@@ -108,7 +115,20 @@ export default function ServicesPage() {
               <Field label="Price (Rs) *" error={tried ? errs.price : ""}><Input type="number" min={0} step={500} value={edit.price || ""} onChange={(e) => setEdit({ ...edit, price: Number(e.target.value) })} /></Field>
               <Field label="Unit"><Select value={edit.unit} onChange={(e) => setEdit({ ...edit, unit: e.target.value })} options={UNITS} /></Field>
             </div>
-            <Field label="What is included"><Textarea rows={2} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></Field>
+            <Field label="Description – what is included and how it is delivered" hint="Your team reads this when explaining the service to a customer. It also appears on quotations.">
+              <Textarea rows={4} value={edit.notes} placeholder="e.g. Store creation, logo & banner, 20 product listings, delivered in 7 working days." onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Payment terms" hint="From your Terms & Conditions">
+                <Select value={termsOf(edit)} onChange={(e) => setEdit({ ...edit, payTerms: e.target.value as PayTerms })}
+                  options={(Object.keys(PAY_TERMS) as PayTerms[]).map((k) => ({ value: k, label: PAY_TERMS[k].short }))} />
+              </Field>
+              <Field label="Bank account on invoice">
+                <Select value={edit.bankId ?? ""} onChange={(e) => setEdit({ ...edit, bankId: e.target.value || undefined })}
+                  options={[{ value: "", label: "Primary account" }, ...(billing?.settings.banks ?? []).map((b) => ({ value: b.id, label: `${b.bankName} – ${b.number}` }))]} />
+              </Field>
+            </div>
+            <p className="text-xs text-slate-500">{PAY_TERMS[termsOf(edit)].label}</p>
             <p className="text-xs text-slate-500">Every price change is recorded with the old and new price.</p>
           </div>
         </Modal>

@@ -2,6 +2,10 @@
 
 import { QuickActions } from "../quick-actions";
 import { RequestsCard } from "../requests/widget";
+import { NoticesCard } from "../billing/notices-card";
+import { useBilling } from "../billing-store";
+import { totalsOf } from "@/lib/billing-types";
+import { ymd } from "@/lib/dates";
 import { CheckInBar } from "../hr/attendance-self";
 import { Target, AlertTriangle, FolderKanban, Wallet } from "lucide-react";
 import {
@@ -20,6 +24,7 @@ import { approvalsFeed, decideFromFeed, todayAttendance } from "../hr/dashboard-
 
 export function SuperAdminDashboard({ now }: { now: Date }) {
   const hr = useHR();
+  const billing = useBilling();
   const r = useRole();
   const who = { id: r.me, panel: r.role, canApprove: r.canApprove };
   const first = (hr?.nameOf(r.me) ?? "").split(" ")[0];
@@ -35,7 +40,15 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
   const converted = leads.filter((l) => l.status === "converted").length;
   const conversion = Math.round((converted / leads.length) * 100);
   const breached = withSla(tickets, now, crm?.sla).filter((t) => t.cd.overdue);
-  const collection = Math.round((finance.received / finance.invoiced) * 100);
+  // Live billing figures once there are invoices; the 6-month chart still uses sample history.
+  const month = ymd(now).slice(0, 7);
+  const liveInv = (billing?.docs ?? []).filter((d) => d.kind === "invoice" && d.status !== "cancelled");
+  const invoiced = billing ? liveInv.filter((d) => d.date.startsWith(month)).reduce((s, d) => s + totalsOf(d).total, 0) : finance.invoiced;
+  const received = billing ? liveInv.flatMap((d) => d.payments).filter((p) => p.date.startsWith(month)).reduce((s, p) => s + p.amount, 0) : finance.received;
+  const owing = liveInv.filter((d) => totalsOf(d).balance > 0);
+  const pendingDues = billing ? owing.reduce((s, d) => s + totalsOf(d).balance, 0) : finance.pendingDues;
+  const owingClients = new Set(owing.map((d) => d.customer.phone)).size;
+  const collection = invoiced ? Math.round((received / invoiced) * 100) : 0;
   const expensePct = Math.round((finance.expenses / finance.expenseLimit) * 100);
   const activeProjects = projects.filter((p) => p.status !== "completed");
   const payroll = nextPayrollDate(now);
@@ -51,9 +64,9 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
         right={<span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/15"><Wallet size={12} /> Payroll run {dateShort(payroll)}</span>}
       >
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
-          <HeroStat label="Invoiced this month" value={pkrShort(finance.invoiced)} hint="+9.7% vs last month" />
-          <HeroStat label="Payments received" value={pkrShort(finance.received)} hint={`${collection}% collected`} />
-          <HeroStat label="Pending dues" value={pkrShort(finance.pendingDues)} hint="From 14 clients" />
+          <HeroStat label="Invoiced this month" value={pkrShort(invoiced)} hint={`${liveInv.filter((d) => d.date.startsWith(month)).length} invoices`} />
+          <HeroStat label="Payments received" value={pkrShort(received)} hint={invoiced ? `${collection}% of this month` : "This month"} />
+          <HeroStat label="Pending recoveries" value={pkrShort(pendingDues)} hint={`From ${owingClients} client${owingClients === 1 ? "" : "s"}`} />
           <HeroStat label="Monthly expenses" value={pkrShort(finance.expenses)} hint={`${expensePct}% of ${pkrShort(finance.expenseLimit)} limit`} />
         </div>
       </Hero>
@@ -61,6 +74,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
       {hr && <CheckInBar hr={hr} employeeId={r.me} now={now} />}
       <QuickActions />
       <RequestsCard />
+      <NoticesCard className="mb-5" />
 
       {breached.length > 0 && (
         <div className="mb-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-800">

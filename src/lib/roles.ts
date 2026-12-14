@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Contact, Target, MessageSquareWarning, DoorOpen, PhoneCall,
   FileText, Tags, HandCoins, BadgePercent, IdCard, CalendarCheck, Wallet,
   ListTodo, FolderKanban, Boxes, Receipt, CheckCheck, HeartHandshake,
-  FileSignature, Settings, ShieldCheck, Send,
+  FileSignature, Settings, ShieldCheck, Send, Megaphone, Landmark,
 } from "lucide-react";
 
 export type Role = "superadmin" | "admin" | "employee";
@@ -60,6 +60,15 @@ export const NAV: NavGroup[] = [
     title: "Overview",
     items: [
       { slug: "dashboard", icon: LayoutDashboard, labels: all("Dashboard"), phase: 1, summary: {} },
+      {
+        slug: "notices", icon: Megaphone, phase: 4,
+        labels: { superadmin: "Notice Board", admin: "Notice Board", employee: "Notice Board" },
+        summary: {
+          superadmin: "Post announcements for all staff.",
+          admin: "Post announcements for all staff.",
+          employee: "Announcements from the management.",
+        },
+      },
       {
         slug: "requests", icon: Send, phase: 1,
         labels: { superadmin: "Requests & Approvals", admin: "Requests & Approvals", employee: "Requests & Approvals" },
@@ -121,11 +130,11 @@ export const NAV: NavGroup[] = [
       },
       {
         slug: "crm/invoices", icon: FileText, phase: 4,
-        labels: { superadmin: "Invoices & Quotations", admin: "Invoices & Quotations", employee: "Quotation Requests" },
+        labels: { superadmin: "Invoices & Quotations", admin: "Invoices & Quotations", employee: "My Invoices & Quotations" },
         summary: {
-          superadmin: "Approve, edit, cancel or delete invoices and quotations; set tax and numbering.",
-          admin: "Prepare quotations and invoices and submit them for approval.",
-          employee: "Sales/billing roles can request a quotation or invoice.",
+          superadmin: "All quotations and invoices, payments and cancellation approvals.",
+          admin: "Prepare quotations and invoices, record payments and approve cancellations.",
+          employee: "Make quotations, turn them into invoices and follow your payments.",
         },
       },
       {
@@ -139,7 +148,7 @@ export const NAV: NavGroup[] = [
       },
       {
         slug: "crm/recoveries", icon: HandCoins, phase: 4,
-        labels: { superadmin: "Pending Recoveries", admin: "Pending Recoveries" },
+        labels: { superadmin: "Pending Recoveries", admin: "Pending Recoveries", employee: "My Recoveries" },
         summary: {
           superadmin: "Track all pending client payments.",
           admin: "Follow up on pending client payments and record receipts.",
@@ -147,7 +156,7 @@ export const NAV: NavGroup[] = [
       },
       {
         slug: "crm/vouchers", icon: BadgePercent, phase: 4,
-        labels: { superadmin: "Discount Vouchers", admin: "Discount Vouchers", employee: "Voucher Requests" },
+        labels: { superadmin: "Discount Vouchers", admin: "Discount Vouchers", employee: "My Vouchers" },
         summary: {
           superadmin: "Set voucher limits, approve high-value vouchers, expire or cancel any voucher.",
           admin: "Issue vouchers within approved limits (% or PKR value, purpose, validity).",
@@ -272,6 +281,11 @@ export const NAV: NavGroup[] = [
         slug: "settings/policy", icon: Settings, phase: 1,
         labels: { superadmin: "Office Policy" },
         summary: { superadmin: "Office timings, grace time, late fines, payroll date, audit logs and backups." },
+      },
+      {
+        slug: "settings/billing", icon: Landmark, phase: 4,
+        labels: { superadmin: "Billing Settings", admin: "Billing Settings" },
+        summary: { superadmin: "Company details, bank accounts, tax, terms & conditions, discount limits and approvals." },
       },
     ],
   },
