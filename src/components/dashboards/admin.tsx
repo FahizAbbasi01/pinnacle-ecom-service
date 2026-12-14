@@ -2,6 +2,7 @@
 
 import { QuickActions } from "../quick-actions";
 import { RequestsCard } from "../requests/widget";
+import { PendingStrip } from "../billing/pending-strip";
 import { NoticesCard } from "../billing/notices-card";
 import { CheckInBar } from "../hr/attendance-self";
 import { Phone, MessageCircle, Clock } from "lucide-react";
@@ -53,6 +54,7 @@ export function AdminDashboard({ now }: { now: Date }) {
 
       {hr && <CheckInBar hr={hr} employeeId={r.me} now={now} />}
       <QuickActions />
+      <PendingStrip />
       <RequestsCard />
       <NoticesCard className="mb-5" />
 

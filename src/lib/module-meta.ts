@@ -52,6 +52,19 @@ export const MODULE_TONE: Record<string, Tone> = {
 
 /** One simple sentence per page: what it is for. A role-specific line wins over the general one. */
 export const MODULE_HELP: Record<string, { all?: string } & Partial<Record<Role, string>>> = {
+  "hrm/payroll": {
+    all: "Monthly payroll and salary slips. Accounts prepares it, the Super Admin approves, then every employee sees their own slip.",
+    superadmin: "Check the month's figures, then Approve & publish. Slips go to every employee and advance instalments are marked recovered.",
+  },
+  "hrm/dues": {
+    all: "Advances and loans to staff. The monthly instalment is deducted from salary automatically until it is cleared.",
+  },
+  "hrm/benefits": {
+    all: "Monthly allowances – health care, travel, residence – added to the salary slip.",
+  },
+  "hrm/letters": {
+    all: "Official letters. Fine letters are deducted in payroll; promotion updates the salary; termination makes the employee In-Active.",
+  },
   notices: {
     all: "Announcements from the management. New notices also appear in your bell.",
     superadmin: "Post announcements for all staff. Pin important ones to the top.",

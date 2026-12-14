@@ -12,6 +12,7 @@ import { useHR } from "./hr-store";
 import { useCRM } from "./crm-store";
 import { useRequests } from "./requests-store";
 import { useBilling } from "./billing-store";
+import { usePayroll } from "./payroll-store";
 import { useOffice } from "./office-store";
 import { LoginPage } from "./login";
 import { MODULE_TONE, TONE } from "@/lib/module-meta";
@@ -164,6 +165,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const office = useOffice();
   const requests = useRequests();
   const billing = useBilling();
+  const payroll = usePayroll();
 
   useEffect(() => { setMore(false); setQuick(false); }, [pathname]);
 
@@ -212,7 +214,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const resetLink = (
     <button
-      onClick={() => { if (confirm("Reset all sample data? Your changes in this browser will be lost.")) { hr?.resetSample(); crm?.reset(); office?.reset(); requests?.reset(); billing?.reset(); } }}
+      onClick={() => { if (confirm("Reset all sample data? Your changes in this browser will be lost.")) { hr?.resetSample(); crm?.reset(); office?.reset(); requests?.reset(); billing?.reset(); payroll?.reset(); } }}
       className="text-[11px] text-white/35 hover:text-white/70"
     >
       Sample data · Reset

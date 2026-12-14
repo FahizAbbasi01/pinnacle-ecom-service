@@ -2,6 +2,7 @@
 
 import { QuickActions } from "../quick-actions";
 import { RequestsCard } from "../requests/widget";
+import { PendingStrip } from "../billing/pending-strip";
 import { NoticesCard } from "../billing/notices-card";
 import { useBilling } from "../billing-store";
 import { totalsOf } from "@/lib/billing-types";
@@ -73,6 +74,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
 
       {hr && <CheckInBar hr={hr} employeeId={r.me} now={now} />}
       <QuickActions />
+      <PendingStrip />
       <RequestsCard />
       <NoticesCard className="mb-5" />
 

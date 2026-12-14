@@ -153,6 +153,46 @@ extension numbers and exports. Employees see and add their own.
 
 The dashboards now read follow-ups, tickets, visitors and lead numbers from the same CRM data.
 
+## Phase 4 – Billing
+
+**Invoices & Quotations** (`/crm/invoices`) – make a quotation, mark it sent, and when the client agrees turn it
+into an invoice with one click. Prices come from Service Charges (only Full-control users can change a rate or add
+a custom line). Discount % is limited by level (Billing Settings). A voucher code is checked against the
+customer's phone number and marked used. Payment terms follow the company T&C: development services are paid
+20 / 50 / 30, everything else 100% in advance (included in the first instalment). Other invoices can be split into
+3 instalments after approval. **Invoices are never deleted** – the person who made it asks for cancellation with a
+reason and proof, and it goes through the approval chain. A4 print with letterhead, bank account and T&C on page 2.
+Accounts records payments and prints a receipt; the responsible person is notified.
+
+**Pending Recoveries** (`/crm/recoveries`) – balance by invoice and by person responsible, overdue instalments,
+due this week, CSV export.
+
+**Discount Vouchers** (`/crm/vouchers`) – one-time codes (PV-XXXXX) tied to the customer's phone, with expiry,
+"check a voucher" and a WhatsApp message.
+
+**Notice Board** (`/notices`) – Admin and Super Admin post notices; everyone gets a bell notification.
+
+**Billing Settings** (`/settings/billing`, Super Admin) – company details, bank accounts (sample numbers until
+replaced), tax, T&C text, discount limits, voucher validity, approval chains for cancellation and instalments.
+
+## Phase 5 – Payroll
+
+**Payroll & Salary Slips** (`/hrm/payroll`) – Accounts prepares the month (late/absent deductions, 10% retention and
+miscellaneous from Office Policy; allowances from Benefits; advance/loan instalments from Dues; fines from HR
+letters; bonus or other deduction per person), sends it to the Super Admin, who approves and publishes. Figures are
+then frozen and every employee gets their A4 salary slip. Income tax and other varying items show as one
+"Miscellaneous" line. Bank transfer sheet (IBAN) as CSV. Admin does not see salaries.
+
+**Recoverable Dues** (`/hrm/dues`) – advances and loans with a monthly instalment, recovered automatically when
+payroll is published; cash repayment; write-off by Super Admin.
+
+**Employee Benefits** (`/hrm/benefits`) – health care, travel, residence and other monthly allowances.
+
+**HR Documents** (`/hrm/letters`) – offer, warning, fine, promotion and termination letters with standard wording
+(editable). Fine letters are deducted in payroll; promotion updates designation and salary (earlier months keep
+the old salary); termination makes the employee In-Active and can suspend the login. Promotion and termination
+need the Super Admin.
+
 ## Project structure
 
 ```
@@ -189,4 +229,4 @@ src/
    with database queries. See `docs/DATA-LAYER.md`.
 2. **Login** – replace `role-context.tsx` so the role comes from the signed-in user, and remove the
    "Preview as" switch.
-3. **Modules** – Phase 4 (billing: invoices, quotations, service charges, vouchers, recoveries) next.
+3. **Modules** – Phase 6 (tasks, projects, inventory, expenses) and Phase 7 (reports, audit log, backups, launch).
