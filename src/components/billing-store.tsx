@@ -20,7 +20,7 @@ import { pkr } from "@/lib/format";
 import { useRole } from "./role-context";
 import { useOffice } from "./office-store";
 
-const KEY = "pinnacle.billing.v1";
+const KEY = "pinnacle.billing.v2";
 
 type Seq = { QT: number; INV: number; RCPT: number; NT: number };
 type State = { settings: BillingSettings; sampleBanks: boolean; docs: BillDoc[]; vouchers: Voucher[]; notices: Notice[]; seq: Seq };
@@ -69,14 +69,14 @@ function seed(now: Date): State {
     ({ id, serviceId, name, description, qty, rate, unit, terms });
   const base = (o: Partial<BillDoc> & Pick<BillDoc, "id" | "kind" | "number" | "date" | "customer" | "items" | "createdById" | "status">): BillDoc => ({
     dueDate: o.date, discountPercent: 0, voucherAmount: 0, taxPercent: 0, bankId: "B1", notes: "", ownerId: o.createdById,
-    createdAt: `${o.date} 11:00`, instalments: [], payments: [], ...o,
+    createdAt: `${o.date}T11:00`, instalments: [], payments: [], ...o,
   });
   const withPlan = (d: BillDoc): BillDoc => {
     const instalments = planFor(d.items, totalsOf(d).total, d.date, settings.instalmentGapDays, addDays);
     return { ...d, instalments, dueDate: instalments[instalments.length - 1].dueDate };
   };
   const pay = (n: number, date: string, amount: number, byId = "E06"): Payment =>
-    ({ id: `P${n}`, receiptNo: `RCPT-${yr(date)}-${pad(n)}`, at: `${date} 15:00`, date, amount, method: "Bank transfer", reference: `TRX${880000 + n}`, bankId: "B1", byId });
+    ({ id: `P${n}`, receiptNo: `RCPT-${yr(date)}-${pad(n)}`, at: `${date}T15:00`, date, amount, method: "Bank transfer", reference: `TRX${880000 + n}`, bankId: "B1", byId });
 
   const d1 = withPlan(base({
     id: "D1", kind: "invoice", number: `INV-${yr(today)}-0001`, date: addDays(today, -40), createdById: "E07", status: "partial",
@@ -98,8 +98,8 @@ function seed(now: Date): State {
     customer: cust(3), items: [item("i4", "S9", "Social media ads management", "Ad spend not included", 1, 20000, "per month", "plan")],
   }));
   d4.cancelReq = {
-    stage: "pending_admin", path: ["pending_sup", "pending_admin", "pending_sa"], byId: "E07", at: `${addDays(today, -1)} 12:10`,
-    reason: "Client changed plan and asked for a new invoice with Silver package.", trail: [{ step: "pending_sup", byId: "E03", at: `${addDays(today, -1)} 15:30`, decision: "approved", note: "Confirmed with client on call." }],
+    stage: "pending_admin", path: ["pending_sup", "pending_admin", "pending_sa"], byId: "E07", at: `${addDays(today, -1)}T12:10`,
+    reason: "Client changed plan and asked for a new invoice with Silver package.", trail: [{ step: "pending_sup", byId: "E03", at: `${addDays(today, -1)}T15:30`, decision: "approved", note: "Confirmed with client on call." }],
   };
   const q1 = base({
     id: "D5", kind: "quotation", number: `QT-${yr(today)}-0001`, date: addDays(today, -2), dueDate: addDays(today, 13), createdById: "E07", status: "sent",
@@ -114,14 +114,14 @@ function seed(now: Date): State {
   });
 
   const vouchers: Voucher[] = [
-    { code: "PV-7K3Q9", customerName: c[6].name, phone: c[6].phone, type: "percent", value: 10, purpose: "Eid offer", validUntil: addDays(today, 20), createdById: "E07", createdAt: `${addDays(today, -4)} 10:00`, status: "active" },
-    { code: "PV-2M8XD", customerName: c[2].name, phone: c[2].phone, type: "percent", value: 5, purpose: "Returning client", validUntil: addDays(today, 5), createdById: "E11", createdAt: `${addDays(today, -10)} 13:00`, status: "used", usedOn: d3.number, usedAt: `${d3.date} 11:00` },
-    { code: "PV-9H4TR", customerName: c[7].name, phone: c[7].phone, type: "percent", value: 10, purpose: "Referral", validUntil: addDays(today, -2), createdById: "E05", createdAt: `${addDays(today, -40)} 16:00`, status: "active" },
+    { code: "PV-7K3Q9", customerName: c[6].name, phone: c[6].phone, type: "percent", value: 10, purpose: "Eid offer", validUntil: addDays(today, 20), createdById: "E07", createdAt: `${addDays(today, -4)}T10:00`, status: "active" },
+    { code: "PV-2M8XD", customerName: c[2].name, phone: c[2].phone, type: "percent", value: 5, purpose: "Returning client", validUntil: addDays(today, 5), createdById: "E11", createdAt: `${addDays(today, -10)}T13:00`, status: "used", usedOn: d3.number, usedAt: `${d3.date}T11:00` },
+    { code: "PV-9H4TR", customerName: c[7].name, phone: c[7].phone, type: "percent", value: 10, purpose: "Referral", validUntil: addDays(today, -2), createdById: "E05", createdAt: `${addDays(today, -40)}T16:00`, status: "active" },
   ];
 
   const notices: Notice[] = [
-    { id: "N2", title: "Office closed on 25 December", body: "The office will remain closed on Friday, 25 December for Quaid-e-Azam Day. Work resumes on Saturday.", at: `${addDays(today, -1)} 10:00`, byId: "E02", pinned: true, important: true },
-    { id: "N1", title: "New Requests & Approvals section", body: "Please send all internal requests (advance, purchases, approvals) through Requests & Approvals in the portal, not on WhatsApp.", at: `${addDays(today, -3)} 09:30`, byId: "E01", pinned: false, important: false },
+    { id: "N2", title: "Office closed on 25 December", body: "The office will remain closed on Friday, 25 December for Quaid-e-Azam Day. Work resumes on Saturday.", at: `${addDays(today, -1)}T10:00`, byId: "E02", pinned: true, important: true },
+    { id: "N1", title: "New Requests & Approvals section", body: "Please send all internal requests (advance, purchases, approvals) through Requests & Approvals in the portal, not on WhatsApp.", at: `${addDays(today, -3)}T09:30`, byId: "E01", pinned: false, important: false },
   ];
   return { settings, sampleBanks: true, docs: [q2, q1, d4, d3, d2, d1], vouchers, notices, seq: { QT: 3, INV: 5, RCPT: 3, NT: 3 } };
 }

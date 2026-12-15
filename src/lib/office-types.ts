@@ -42,7 +42,10 @@ export interface Policy {
   leave: { Casual: number; Sick: number; Annual: number; shortPerMonth: number };
   payrollDay: number;
   /** Fixed deduction for every employee, % of basic salary. */
+  /** Default retention, % of gross salary (each employee can have their own in Payroll Setup). */
   retentionPercent: number;
+  /** Set once retention moved to 15% of gross (payroll update). */
+  retentionOfGross?: boolean;
   approvals: { leave: Chain; shortLeave: Chain; correction: Chain };
   /** Employees on a fixed fine per late (Rs) instead of the % rule. */
   fixedFine: Record<string, number>;

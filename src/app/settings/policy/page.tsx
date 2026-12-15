@@ -241,10 +241,10 @@ export default function PolicyPage() {
       {tab === "salary" && salaryOK && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title="Fixed deduction (everyone)">
-            <Field label="Retention (% of basic salary)" error={errors.retention} hint="Same for every employee">
+            <Field label="Retention (% of gross salary)" error={errors.retention} hint="Default for everyone – can be changed per employee in Payroll Setup">
               <Input type="number" min={0} max={100} step={0.5} value={p.retentionPercent} onChange={(e) => set({ retentionPercent: num(e.target.value) })} className="!w-32" />
             </Field>
-            <p className="mt-3 text-xs text-slate-500">Income tax, loans and advances are different for each person, so they go into <b>Miscellaneous</b> in the Per-employee tab. The salary slip shows them under “Miscellaneous”.</p>
+            <p className="mt-3 text-xs text-slate-500">Miscellaneous deductions (income tax etc.) are now set per employee – as a fixed amount or % – in <a href="/hrm/payroll/setup" className="font-semibold text-brand-600">Payroll Setup</a>.</p>
           </Card>
 
           <Card title="Salary preview (check before saving)">

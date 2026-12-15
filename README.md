@@ -177,11 +177,18 @@ replaced), tax, T&C text, discount limits, voucher validity, approval chains for
 
 ## Phase 5 – Payroll
 
-**Payroll & Salary Slips** (`/hrm/payroll`) – Accounts prepares the month (late/absent deductions, 10% retention and
-miscellaneous from Office Policy; allowances from Benefits; advance/loan instalments from Dues; fines from HR
-letters; bonus or other deduction per person), sends it to the Super Admin, who approves and publishes. Figures are
-then frozen and every employee gets their A4 salary slip. Income tax and other varying items show as one
-"Miscellaneous" line. Bank transfer sheet (IBAN) as CSV. Admin does not see salaries.
+**Payroll & Salary Slips** (`/hrm/payroll`) – on the 10th the salaries for the month before are generated
+automatically from the fixed rules (Basic BA-01, Benefits BE-061, Retention, Miscellaneous, Advance/Loan) and stay
+"Approval pending" – hidden from employees – until the Super Admin approves (all at once or selected people).
+Super Admin, Admin and Accounts can add one-time Allowances (A-031), Bonus (B-021), Incentive (I-041) and Fines
+(F-051) per employee, change retention % for the month, and correct a salary after approval (with a reason; the
+employee is notified). Retention is 15% of gross by default. Attendance (late/absent) shows under Fines.
+Super Admin and Admin set a salary status per employee (Creation in Process, Correction in Process, Disbursed,
+Disbursement Delay, On Hold, Freeze); the Disbursement record shows who was paid. Employees see their status on the
+dashboard and can Appeal when on hold or frozen (goes to Admin in Requests & Approvals).
+
+**Payroll Setup** (`/hrm/payroll/setup`) – retention % per employee, Miscellaneous per employee (fixed or %,
+Super Admin only), and add bonuses, allowances, incentives, fines or benefits to many employees at once.
 
 **Recoverable Dues** (`/hrm/dues`) – advances and loans with a monthly instalment, recovered automatically when
 payroll is published; cash repayment; write-off by Super Admin.

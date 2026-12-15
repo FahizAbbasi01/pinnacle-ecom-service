@@ -18,7 +18,10 @@ export function PendingStrip() {
   const items: { href: string; text: string; icon: typeof FileText }[] = [];
   const isSA = r.role === "superadmin";
   if (isSA) {
-    for (const run of p.runs.filter((x) => x.status === "pending")) items.push({ href: `/hrm/payroll?m=${run.month}`, text: `Payroll for ${monthLabel(run.month)} is waiting for your approval`, icon: BadgeCheck });
+    for (const run of p.runs) {
+      const waiting = p.rowsFor(run.month).filter((x) => !run.emp[x.employeeId]?.approved).length;
+      if (waiting) items.push({ href: `/hrm/payroll?m=${run.month}`, text: `${monthLabel(run.month)} salaries: ${waiting} waiting for your approval`, icon: BadgeCheck });
+    }
     const letters = p.letters.filter((l) => l.status === "pending_sa").length;
     if (letters) items.push({ href: "/hrm/letters", text: `${letters} HR letter${letters > 1 ? "s" : ""} to approve`, icon: FileSignature });
   }

@@ -10,8 +10,7 @@ import { useRole } from "@/components/role-context";
 import { Letterhead, Paper } from "@/components/billing/common";
 import { Button, Loading } from "@/components/forms";
 import { Card } from "@/components/ui";
-import { monthLabel, prevMonth } from "@/lib/payroll-types";
-import type { SalaryLine } from "@/lib/salary";
+import { CODES, SALARY_STATUS, monthLabel, prevMonth, type PayLine } from "@/lib/payroll-types";
 import { fmtDate, ymd } from "@/lib/dates";
 import { pkr } from "@/lib/format";
 
@@ -29,7 +28,8 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
 
   if (!p || !b || !hr || !month) return <Loading />;
   const run = p.run(month);
-  const published = run?.status === "published";
+  const emp = run?.emp[id];
+  const published = !!emp?.approved;
   const own = id === r.me;
   const allowed = (r.seesSalary && r.can("hrm/payroll", 2)) || (own && published);
   if (!allowed) return <Card><div className="flex flex-col items-center py-12 text-sm text-slate-600"><Lock className="mb-2 text-slate-300" />{own ? "This salary slip is not published yet." : "You can't see this salary slip."}</div></Card>;
@@ -37,13 +37,9 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
   const e = hr.employee(id);
   if (!row || !e) return <Card><div className="py-12 text-center text-sm text-slate-600">No salary for this employee in {monthLabel(month)}.</div></Card>;
 
-  const sum = (l: SalaryLine[]) => l.reduce((s, x) => s + x.amount, 0);
-  const misc = sum(row.misc);
-  const earnings: SalaryLine[] = [{ label: "Basic salary", amount: row.basic }, ...row.allowances, ...(row.bonus ? [{ label: "Bonus", amount: row.bonus }] : [])];
-  const deductions: SalaryLine[] = [
-    ...row.attendance, ...row.retention, ...row.fines,
-    ...(misc ? [{ label: "Miscellaneous", amount: misc }] : []),
-  ];
+  // Deductions in a fixed order: Retention, Miscellaneous, Advances / Loans, Fines.
+  const order = ["RET", "MISC", "ADV", "F-051"];
+  const deductions = [...row.deductions].sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code));
 
   return (
     <>
@@ -61,8 +57,8 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
           <Row k="CNIC" v={e.cnic} />
           <Row k="Bank" v={`${row.bank.name} – ${row.bank.account}`} />
           <Row k="IBAN" v={row.bank.iban || "—"} />
-          <Row k="Pay date" v={published ? fmtDate(run!.publishedAt!.slice(0, 10)) : "—"} />
-          <Row k="Employment" v={e.employmentType} />
+          <Row k="Approved on" v={published ? fmtDate(emp!.approved!.at.slice(0, 10)) : "—"} />
+          <Row k="Salary status" v={SALARY_STATUS[emp?.status ?? "creation"].label} />
         </div>
 
         <div className="mt-4 grid grid-cols-5 gap-2 text-center text-[12px]">
@@ -72,7 +68,7 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
         </div>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <Table title="Earnings" lines={earnings} total={row.gross} totalLabel="Gross salary" />
+          <Table title="Earnings" lines={row.earnings} total={row.gross} totalLabel="Gross salary" />
           <Table title="Deductions" lines={deductions} total={row.totalDeductions} totalLabel="Total deductions" red />
         </div>
 
@@ -80,7 +76,7 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
           <span className="text-sm font-semibold">Net salary payable</span>
           <span className="tabular text-2xl font-extrabold">{pkr(row.net)}</span>
         </div>
-        {row.retention.length > 0 && <p className="mt-2 text-[11px] text-slate-500">Retention is held by the company as per policy.</p>}
+        {(emp?.corrections.length ?? 0) > 0 && <p className="mt-2 text-[11px] text-slate-500">Corrected on {fmtDate(emp!.corrections[emp!.corrections.length - 1].at.slice(0, 10))}.</p>}
 
         <div className="mt-10 grid grid-cols-2 gap-10 text-[11px] text-slate-500">
           <div className="border-t border-navy-200 pt-1">Prepared by Accounts</div>
@@ -97,7 +93,7 @@ function Row({ k, v }: { k: string; v: string }) {
   return <div className="flex justify-between gap-3 border-b border-navy-50 py-1"><span className="text-slate-500">{k}</span><span className="text-right font-semibold">{v}</span></div>;
 }
 
-function Table({ title, lines, total, totalLabel, red }: { title: string; lines: SalaryLine[]; total: number; totalLabel: string; red?: boolean }) {
+function Table({ title, lines, total, totalLabel, red }: { title: string; lines: PayLine[]; total: number; totalLabel: string; red?: boolean }) {
   return (
     <div className="rounded-xl ring-1 ring-navy-100">
       <div className={`rounded-t-xl px-3 py-2 text-[11px] font-bold uppercase tracking-wider ${red ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{title}</div>
@@ -105,12 +101,19 @@ function Table({ title, lines, total, totalLabel, red }: { title: string; lines:
         <tbody>
           {lines.length === 0 && <tr><td className="px-3 py-1.5 text-slate-400">None</td></tr>}
           {lines.map((l, i) => (
-            <tr key={i} className="border-b border-navy-50">
-              <td className="px-3 py-1.5">{l.label}{l.note && !/^DU/.test(l.note) ? <div className="text-[10px] text-slate-400">{l.note}</div> : null}</td>
+            <tr key={i} className="border-b border-navy-50 align-top">
+              <td className="w-16 py-1.5 pl-3 text-[10px] font-semibold text-slate-400">{/\d/.test(l.code) ? l.code : ""}</td>
+              <td className="py-1.5 pr-2">
+                {l.code === "RET" || l.code === "MISC" || l.code === "ADV" ? CODES[l.code].name : l.label}
+                {l.code === "RET" && l.note ? <div className="text-[10px] text-slate-400">{l.note}</div>
+                  : l.code === "ADV" ? <div className="text-[10px] text-slate-400">{l.label}</div>
+                  : l.code === "F-051" && l.note ? <div className="text-[10px] text-slate-400">{l.note}</div>
+                  : l.code === "BE-061" && l.note ? <div className="text-[10px] text-slate-400">{l.note}</div> : null}
+              </td>
               <td className="tabular px-3 py-1.5 text-right">{pkr(l.amount)}</td>
             </tr>
           ))}
-          <tr className="font-bold"><td className="px-3 py-2">{totalLabel}</td><td className="tabular px-3 py-2 text-right">{pkr(total)}</td></tr>
+          <tr className="font-bold"><td /><td className="py-2">{totalLabel}</td><td className="tabular px-3 py-2 text-right">{pkr(total)}</td></tr>
         </tbody>
       </table>
     </div>

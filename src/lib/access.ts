@@ -98,11 +98,11 @@ export function defaultProfiles(): Profile[] {
       perms: all(3),
     },
     {
-      id: "admin", name: "Admin", panel: "admin", salary: false, approve: true,
-      description: "Executive manager. Runs CRM and HR day to day; no salaries.",
+      id: "admin", name: "Admin", panel: "admin", salary: true, approve: true,
+      description: "Executive manager. Runs CRM and HR day to day, creates and corrects salaries.",
       perms: {
         ...all(3),
-        "requests": P(2, "all"), "hrm/payroll": NONE, "hrm/dues": P(1), "settings/policy": NONE, "settings/roles": NONE, "settings/billing": P(1),
+        "requests": P(2, "all"), "hrm/payroll": P(3), "hrm/dues": P(1), "settings/policy": NONE, "settings/roles": NONE, "settings/billing": P(1),
       },
     },
     {
@@ -176,7 +176,7 @@ export function defaultProfiles(): Profile[] {
  * changes the owner made. v2: every department except General Staff can raise
  * and pass on tickets.
  */
-export const ACCESS_VERSION = 5;
+export const ACCESS_VERSION = 6;
 export function migrateAccess<T extends { profiles: Profile[]; version?: number }>(s: T): T {
   const v = s.version ?? 1;
   if (v >= ACCESS_VERSION) return s;
@@ -184,6 +184,8 @@ export function migrateAccess<T extends { profiles: Profile[]; version?: number 
   const profiles = s.profiles.map((p0) => {
     let p = p0;
     // v4: every department sees the whole call & chat history.
+    // v6: Payroll update – Admin creates, edits and sees salaries.
+    if (v < 6 && p.id === "admin") p = { ...p, salary: true, perms: { ...p.perms, "hrm/payroll": { level: 3, scope: "all" } } };
     // v5: Billing – sales and supervisors make quotations/invoices and vouchers; billing settings.
     if (v < 5) {
       const set = (slug: string, perm: ModulePerm) => {

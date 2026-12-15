@@ -35,7 +35,8 @@ export function defaultPolicy(today: string): Policy {
     absentDays: 1,
     leave: { Casual: 10, Sick: 8, Annual: 14, shortPerMonth: 2 },
     payrollDay: 10,
-    retentionPercent: 10,
+    retentionPercent: 15,
+    retentionOfGross: true,
     approvals: { leave: "sup_admin_sa", shortLeave: "sup_admin_sa", correction: "sup_admin" },
     fixedFine: { E05: 300 },
     misc: {
@@ -87,6 +88,8 @@ export function OfficeProvider({ children }: { children: React.ReactNode }) {
     if (!now || state) return;
     let s: State | null = null;
     try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch {}
+    // Payroll update: retention is now 15% of gross salary by default.
+    if (s && !s.policy.retentionOfGross) s = { ...s, policy: { ...s.policy, retentionPercent: 15, retentionOfGross: true } };
     const st = s ?? fresh(now);
     applyPolicy(st.policy);
     setState(st);

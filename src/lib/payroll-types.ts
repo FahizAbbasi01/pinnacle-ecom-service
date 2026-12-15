@@ -5,7 +5,6 @@
  * Maps to tables later: payroll_runs, payroll_rows, employee_dues, due_recoveries,
  * benefits, hr_letters.
  */
-import type { SalaryLine } from "./salary";
 
 export type DueKind = "Advance salary" | "Loan" | "Other";
 export interface EmployeeDue {
@@ -44,42 +43,88 @@ export interface Benefit {
 
 export const benefitApplies = (b: Benefit, month: string) => b.active && b.fromMonth <= month && (!b.toMonth || b.toMonth >= month);
 
+/* ───────────── Category codes ───────────── */
+
+export type PayCode = "BA-01" | "BE-061" | "A-031" | "B-021" | "I-041" | "F-051" | "RET" | "MISC" | "ADV";
+export const CODES: Record<PayCode, { name: string; kind: "earning" | "deduction"; fixed: boolean; hint: string }> = {
+  "BA-01": { name: "Basic Salary", kind: "earning", fixed: true, hint: "Fixed monthly salary from the employee profile" },
+  "BE-061": { name: "Benefits", kind: "earning", fixed: true, hint: "Recurring monthly benefits" },
+  "A-031": { name: "Allowances", kind: "earning", fixed: false, hint: "One-time for the month" },
+  "B-021": { name: "Bonus", kind: "earning", fixed: false, hint: "One-time for the month" },
+  "I-041": { name: "Incentive", kind: "earning", fixed: false, hint: "Performance / target – one-time" },
+  "F-051": { name: "Fines", kind: "deduction", fixed: false, hint: "Disciplinary or attendance fines" },
+  RET: { name: "Retention", kind: "deduction", fixed: true, hint: "% of gross salary" },
+  MISC: { name: "Miscellaneous", kind: "deduction", fixed: true, hint: "Fixed amount or % – set by Super Admin" },
+  ADV: { name: "Advances / Loans", kind: "deduction", fixed: true, hint: "Monthly instalment" },
+};
+/** Codes that can be added one-time for a month. */
+export type ItemCode = "A-031" | "B-021" | "I-041" | "F-051";
+export const ITEM_CODES: ItemCode[] = ["A-031", "B-021", "I-041", "F-051"];
+
+export interface PayLine { code: PayCode; label: string; amount: number; note?: string }
+
+/** One-time earning or fine for one employee in one month. */
+export interface PayItem { id: string; month: string; employeeId: string; code: ItemCode; label: string; amount: number; byId: string; at: string }
+
+/** Standing rules per employee. Retention % can be changed by payroll makers; Miscellaneous only by the Super Admin. */
+export interface EmpRule {
+  employeeId: string;
+  retentionPercent?: number;
+  misc?: { mode: "percent" | "fixed"; value: number; label: string };
+}
+
+export const DEFAULT_RETENTION = 15;
+
 export interface PayRow {
   employeeId: string;
   name: string;
   designation: string;
   department: string;
-  basic: number;
-  allowances: SalaryLine[];
-  bonus: number;
+  earnings: PayLine[];
+  deductions: PayLine[];
   gross: number;
-  attendance: SalaryLine[]; // late, absent
-  retention: SalaryLine[];
-  fines: SalaryLine[];
-  /** Shown as one "Miscellaneous" line on the slip (tax, loans, advances, other). */
-  misc: SalaryLine[];
   totalDeductions: number;
   net: number;
+  retentionPercent: number;
   days: { working: number; present: number; late: number; absent: number; leave: number };
   bank: { name: string; account: string; iban: string };
   warnings: string[];
 }
 
-export type RunStatus = "draft" | "pending" | "published";
-export interface Adjustment { bonus: number; other: number; note: string }
+export type SalaryStatus = "creation" | "correction" | "disbursed" | "delay" | "hold" | "freeze";
+export const SALARY_STATUS: Record<SalaryStatus, { label: string; color: "blue" | "amber" | "green" | "red" | "gray" | "navy" }> = {
+  creation: { label: "Salary Creation in Process", color: "blue" },
+  correction: { label: "Salary Correction in Process", color: "amber" },
+  disbursed: { label: "Salary Disbursed", color: "green" },
+  delay: { label: "Salary Disbursement Delay", color: "amber" },
+  hold: { label: "Salary On Hold", color: "red" },
+  freeze: { label: "Salary Freeze", color: "navy" },
+};
+export const APPEALABLE: SalaryStatus[] = ["hold", "freeze"];
+
+export interface EmpPay {
+  /** Frozen salary once the Super Admin approves (visible to the employee). */
+  approved?: { row: PayRow; by: string; at: string };
+  /** Retention % for this month only (else the employee rule). */
+  retentionPercent?: number;
+  status: SalaryStatus;
+  statusBy?: string;
+  statusAt?: string;
+  disbursed?: { by: string; at: string; date: string };
+  corrections: { by: string; at: string; oldNet: number; newNet: number; note: string }[];
+  appeals: { at: string; requestId: string; text: string }[];
+}
+
 export interface PayrollRun {
   month: string; // YYYY-MM
-  status: RunStatus;
-  adjustments: Record<string, Adjustment>;
-  /** Frozen when published. */
-  rows: PayRow[];
-  preparedBy: string;
-  preparedAt: string;
-  sentBy?: string;
-  sentAt?: string;
-  publishedBy?: string;
-  publishedAt?: string;
+  /** Made by the automatic job on the 10th, or by a person. */
+  auto: boolean;
+  createdBy: string;
+  createdAt: string;
+  emp: Record<string, EmpPay>;
 }
+
+export const newEmpPay = (): EmpPay => ({ status: "creation", corrections: [], appeals: [] });
 
 export type LetterType = "Offer" | "Warning" | "Fine" | "Promotion" | "Termination";
 export const LETTER_TYPES: LetterType[] = ["Offer", "Warning", "Fine", "Promotion", "Termination"];

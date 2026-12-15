@@ -3,6 +3,7 @@
 import { QuickActions } from "../quick-actions";
 import { RequestsCard } from "../requests/widget";
 import { NoticesCard } from "../billing/notices-card";
+import { MySalaryCard } from "../payroll/my-salary";
 import { useState } from "react";
 import { Phone, MessageCircle, Megaphone, CheckCircle2, UserPlus } from "lucide-react";
 import {
@@ -76,6 +77,7 @@ export function EmployeeDashboard({ now }: { now: Date }) {
       <QuickActions />
       <RequestsCard />
       <NoticesCard className="mb-5" />
+      <MySalaryCard className="mb-5" limit={2} />
 
       {toApprove.length > 0 && (
         <Card title={`Waiting for your approval (${toApprove.length})`} className="mb-4" action={{ label: "All requests", href: "/hrm/attendance?tab=leaves" }}>

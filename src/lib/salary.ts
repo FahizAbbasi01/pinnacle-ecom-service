@@ -65,7 +65,7 @@ export function calcSalary(args: {
   });
   if (absents) deductions.push({ label: `Absent (${absents} day${absents > 1 ? "s" : ""})`, amount: round(absents * p.absentDays * dayRate), note: `${p.absentDays} day's salary each` });
 
-  const fixed: SalaryLine[] = p.retentionPercent > 0 ? [{ label: "Retention", amount: round((p.retentionPercent / 100) * basic), note: `${p.retentionPercent}% of basic` }] : [];
+  const fixed: SalaryLine[] = p.retentionPercent > 0 ? [{ label: "Retention", amount: round((p.retentionPercent / 100) * basic), note: `${p.retentionPercent}% of gross` }] : [];
   const misc: SalaryLine[] = (p.misc[args.employeeId] ?? []).map((m) => ({ label: m.label, amount: round(m.amount) }));
   const totalDeductions = [...deductions, ...fixed, ...misc].reduce((s, l) => s + l.amount, 0);
   const warnings: string[] = [];

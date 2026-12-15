@@ -7,19 +7,20 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
-  benefitApplies, dueLeft, lastDay, monthLabel, prevMonth, SA_ONLY,
-  type Adjustment, type Benefit, type EmployeeDue, type HRLetter, type PayRow, type PayrollRun,
+  benefitApplies, dueLeft, lastDay, monthLabel, newEmpPay, prevMonth, SA_ONLY, SALARY_STATUS, DEFAULT_RETENTION,
+  type Benefit, type EmployeeDue, type EmpPay, type EmpRule, type HRLetter, type ItemCode, type PayItem, type PayLine, type PayRow, type PayrollRun, type SalaryStatus,
 } from "@/lib/payroll-types";
-import { calcSalary, type SalaryLine } from "@/lib/salary";
+import { calcSalary } from "@/lib/salary";
 import { dt, monthDays, ymd } from "@/lib/dates";
 import { pkr } from "@/lib/format";
 import { useRole } from "./role-context";
 import { useHR } from "./hr-store";
 import { useOffice } from "./office-store";
+import { useRequests } from "./requests-store";
 
-const KEY = "pinnacle.payroll.v1";
+const KEY = "pinnacle.payroll.v3";
 
-type State = { runs: PayrollRun[]; dues: EmployeeDue[]; benefits: Benefit[]; letters: HRLetter[]; seq: { LT: number } };
+type State = { runs: PayrollRun[]; items: PayItem[]; rules: EmpRule[]; dues: EmployeeDue[]; benefits: Benefit[]; letters: HRLetter[]; seq: { LT: number } };
 
 function seed(now: Date): State {
   const month = ymd(now).slice(0, 7);
@@ -38,7 +39,7 @@ function seed(now: Date): State {
     {
       id: "L1", number: "HR-0001", type: "Warning", employeeId: "E05", date: `${month}-02`, subject: "Warning – repeated late coming",
       body: "This letter is to formally warn you about coming late to the office repeatedly during the last month, in spite of verbal reminders.\n\nYou are expected to report on time (9:00 AM) every working day. Any further late coming may lead to stricter action, including fines as per the office policy.\n\nPlease treat this matter seriously.",
-      status: "issued", createdById: "E02", createdAt: `${month}-02 11:00`, issuedBy: "E02", issuedAt: `${month}-02 11:00`,
+      status: "issued", createdById: "E02", createdAt: `${month}-02T11:00`, issuedBy: "E02", issuedAt: `${month}-02T11:00`,
     },
     {
       id: "L2", number: "HR-0002", type: "Promotion", employeeId: "E07", date: ymd(now), subject: "Promotion – Senior Sales Officer",
@@ -47,21 +48,40 @@ function seed(now: Date): State {
       status: "pending_sa", createdById: "E02", createdAt: dt(now),
     },
   ];
-  const runs: PayrollRun[] = [{ month: last, status: "pending", adjustments: { E07: { bonus: 5000, other: 0, note: "Top sales bonus" } }, rows: [], preparedBy: "E06", preparedAt: at, sentBy: "E06", sentAt: at }];
-  return { runs, dues, benefits, letters, seq: { LT: 3 } };
+  // Salaries for last month were made by the automatic job on the 10th and wait for approval.
+  const runs: PayrollRun[] = [{ month: last, auto: true, createdBy: "system", createdAt: `${month}-10T00:05`, emp: {} }];
+  const items: PayItem[] = [
+    { id: "PI1", month: last, employeeId: "E07", code: "B-021", label: "Top sales bonus", amount: 5000, byId: "E06", at },
+    { id: "PI2", month: last, employeeId: "E05", code: "I-041", label: "Target achieved – 12 stores", amount: 4000, byId: "E06", at },
+    { id: "PI3", month: last, employeeId: "E03", code: "A-031", label: "Client visit – Faisalabad", amount: 6000, byId: "E01", at },
+  ];
+  const rules: EmpRule[] = [
+    { employeeId: "E11", misc: { mode: "fixed", value: 10000, label: "Miscellaneous" } },
+    { employeeId: "E03", misc: { mode: "percent", value: 2, label: "Miscellaneous" } },
+    { employeeId: "E19", retentionPercent: 10 },
+  ];
+  return { runs, items, rules, dues, benefits, letters, seq: { LT: 3 } };
 }
 
 export type LetterDraft = Omit<HRLetter, "id" | "number" | "status" | "createdAt" | "issuedBy" | "issuedAt" | "rejectNote">;
 
 type Ctx = State & {
   run: (month: string) => PayrollRun | undefined;
-  /** Live rows for a month (frozen rows if already published). */
+  /** Salaries for a month: approved (frozen) rows, others worked out live. */
   rowsFor: (month: string) => PayRow[];
   rowFor: (month: string, employeeId: string) => PayRow | undefined;
-  startRun: (month: string, by: string) => void;
-  setAdjustment: (month: string, employeeId: string, a: Adjustment) => void;
-  sendRun: (month: string, by: string) => void;
-  publishRun: (month: string, by: string) => void;
+  /** Live figures (ignores approval) – used when correcting. */
+  liveRow: (month: string, employeeId: string) => PayRow | undefined;
+  empPay: (month: string, employeeId: string) => EmpPay | undefined;
+  generate: (month: string, by: string) => void;
+  addItem: (month: string, employeeIds: string[], code: ItemCode, label: string, amount: number, by: string) => void;
+  removeItem: (id: string) => void;
+  setMonthRetention: (month: string, employeeId: string, pct: number | undefined) => void;
+  saveRule: (r: EmpRule) => void;
+  approve: (month: string, employeeIds: string[], by: string) => void;
+  correct: (month: string, employeeId: string, by: string, note: string) => void;
+  setStatus: (month: string, employeeIds: string[], status: SalaryStatus, by: string) => void;
+  appeal: (month: string, employeeId: string, text: string) => void;
   addDue: (d: Omit<EmployeeDue, "id" | "createdAt" | "recovered">) => void;
   recordCash: (id: string, amount: number, by: string) => void;
   writeOff: (id: string, reason: string, by: string) => void;
@@ -77,6 +97,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
   const role = useRole();
   const hr = useHR();
   const office = useOffice();
+  const requests = useRequests();
   const [state, setState] = useState<State | null>(null);
 
   useEffect(() => {
@@ -85,6 +106,18 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
     try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch {}
     setState(s ?? seed(role.now));
   }, [role.now, state]);
+
+  // Automatic job: from the payroll day (10th), last month's salaries are generated from the fixed rules
+  // and wait for the Super Admin's approval. (With the database this runs on the server every month.)
+  useEffect(() => {
+    if (!state || !role.now || !office) return;
+    const today = ymd(role.now);
+    if (Number(today.slice(8, 10)) < office.policy.payrollDay) return;
+    const month = prevMonth(today.slice(0, 7));
+    if (state.runs.some((r) => r.month === month)) return;
+    setState((st) => (st && !st.runs.some((r) => r.month === month) ? { ...st, runs: [...st.runs, { month, auto: true, createdBy: "system", createdAt: dt(role.now!), emp: {} }] } : st));
+    office.notify({ to: "role:superadmin", text: `Salaries for ${monthLabel(month)} were generated automatically and are waiting for your approval.`, href: `/hrm/payroll?m=${month}`, kind: "payroll" });
+  }, [state, role.now, office]);
 
   useEffect(() => {
     if (!state) return;
@@ -99,59 +132,91 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
     const today = hr.today;
     const notify = (to: string, text: string, href: string) => office.notify({ to, text, href, kind: "payroll" });
 
-    const compute = (month: string, adj: Record<string, Adjustment>): PayRow[] => {
+    const ruleOf = (id: string) => s.rules.find((r) => r.employeeId === id);
+    const computeOne = (month: string, employeeId: string, run?: PayrollRun): PayRow | undefined => {
+      const e = hr.employee(employeeId);
+      if (!e) return undefined;
       const [y, m] = month.split("-").map(Number);
       const end = lastDay(month);
       const upTo = end < today ? end : today;
       const holidays = hr.holidays.map((h) => h.date);
-      return hr.employees
-        .filter((e) => e.filingStatus === "Active" && e.joiningDate <= end)
-        .map((e) => {
-          // A promotion that starts after this month: use the salary from before it.
-          const later = s.letters.filter((l) => l.type === "Promotion" && l.status === "issued" && l.employeeId === e.id && l.oldSalary && (l.effective ?? "") > end)
-            .sort((x, z) => (x.effective ?? "").localeCompare(z.effective ?? ""))[0];
-          const basic = later?.oldSalary ?? e.basicSalary;
-          const sal = calcSalary({
-            employeeId: e.id, basic, year: y, month0: m - 1, upTo, policy: office.policy, holidays,
-            punchIn: (d) => hr.punchOf(e.id, d)?.checkIn, status: (d) => hr.statusOf(e.id, d),
-          });
-          const days = { working: sal.workingDays, present: 0, late: 0, absent: 0, leave: 0 };
-          for (const d of monthDays(y, m - 1)) {
-            if (d > upTo) break;
-            const st = hr.statusOf(e.id, d);
-            if (st === "present") days.present++;
-            else if (st === "late") { days.present++; days.late++; }
-            else if (st === "absent") days.absent++;
-            else if (st === "leave") days.leave++;
-          }
-          const a = adj[e.id] ?? { bonus: 0, other: 0, note: "" };
-          const allowances: SalaryLine[] = s.benefits.filter((b) => b.employeeId === e.id && benefitApplies(b, month)).map((b) => ({ label: b.label || b.type, amount: b.monthly, note: b.type }));
-          const fines: SalaryLine[] = s.letters.filter((l) => l.type === "Fine" && l.status === "issued" && l.employeeId === e.id && l.month === month && l.amount)
-            .map((l) => ({ label: `Fine (${l.number})`, amount: l.amount!, note: l.subject }));
-          const dues: SalaryLine[] = s.dues.filter((d) => d.employeeId === e.id && d.startMonth <= month && !d.writtenOff && !d.recovered.some((r) => r.month === month))
-            .map((d) => ({ label: `${d.kind} recovery`, amount: Math.min(d.monthly, dueLeft(d)), note: d.id }))
-            .filter((l) => l.amount > 0);
-          const misc = [...sal.misc, ...dues, ...(a.other ? [{ label: a.note || "Other deduction", amount: a.other }] : [])];
-          const gross = basic + allowances.reduce((t, l) => t + l.amount, 0) + (a.bonus || 0);
-          const totalDeductions = [...sal.deductions, ...sal.fixed, ...fines, ...misc].reduce((t, l) => t + l.amount, 0);
-          const warnings = [...sal.warnings];
-          if (!e.iban) warnings.push("No IBAN – add bank details before transfer.");
-          if (totalDeductions > gross) warnings.push("Deductions are more than the salary.");
-          return {
-            employeeId: e.id, name: e.name, designation: e.designation, department: e.department, basic,
-            allowances, bonus: a.bonus || 0, gross, attendance: sal.deductions, retention: sal.fixed, fines, misc,
-            totalDeductions, net: Math.max(0, gross - totalDeductions), days,
-            bank: { name: e.bankName, account: e.accountNo, iban: e.iban }, warnings,
-          };
-        });
+      // A promotion that starts after this month: use the salary from before it.
+      const later = s.letters.filter((l) => l.type === "Promotion" && l.status === "issued" && l.employeeId === e.id && l.oldSalary && (l.effective ?? "") > end)
+        .sort((x, z) => (x.effective ?? "").localeCompare(z.effective ?? ""))[0];
+      const basic = later?.oldSalary ?? e.basicSalary;
+      const sal = calcSalary({
+        employeeId: e.id, basic, year: y, month0: m - 1, upTo, policy: office.policy, holidays,
+        punchIn: (d) => hr.punchOf(e.id, d)?.checkIn, status: (d) => hr.statusOf(e.id, d),
+      });
+      const days = { working: sal.workingDays, present: 0, late: 0, absent: 0, leave: 0 };
+      for (const d of monthDays(y, m - 1)) {
+        if (d > upTo) break;
+        const st = hr.statusOf(e.id, d);
+        if (st === "present") days.present++;
+        else if (st === "late") { days.present++; days.late++; }
+        else if (st === "absent") days.absent++;
+        else if (st === "leave") days.leave++;
+      }
+      const items = s.items.filter((i) => i.month === month && i.employeeId === e.id);
+      const earnings: PayLine[] = [
+        { code: "BA-01", label: "Basic Salary", amount: basic },
+        ...s.benefits.filter((b) => b.employeeId === e.id && benefitApplies(b, month)).map((b) => ({ code: "BE-061" as const, label: b.label || b.type, amount: b.monthly, note: b.type })),
+        ...items.filter((i) => i.code !== "F-051").map((i) => ({ code: i.code, label: i.label, amount: i.amount })),
+      ];
+      const gross = earnings.reduce((t, l) => t + l.amount, 0);
+      const rule = ruleOf(e.id);
+      const pct = run?.emp[e.id]?.retentionPercent ?? rule?.retentionPercent ?? office.policy.retentionPercent ?? DEFAULT_RETENTION;
+      const r0 = (n: number) => Math.round(n);
+      const legacyMisc = (office.policy.misc[e.id] ?? []).reduce((t, x) => t + x.amount, 0);
+      const misc = rule?.misc ? (rule.misc.mode === "percent" ? r0((gross * rule.misc.value) / 100) : r0(rule.misc.value)) : legacyMisc;
+      const dues: PayLine[] = s.dues.filter((d) => d.employeeId === e.id && d.startMonth <= month && !d.writtenOff && !d.recovered.some((x) => x.month === month && x.how === "cash"))
+        .map((d) => {
+          const already = d.recovered.find((x) => x.month === month && x.how === "payroll")?.amount ?? 0;
+          return { code: "ADV" as const, label: `${d.kind} instalment`, amount: Math.min(d.monthly, dueLeft(d) + already), note: d.id };
+        })
+        .filter((l) => l.amount > 0);
+      const fines: PayLine[] = [
+        ...sal.deductions.map((l) => ({ code: "F-051" as const, label: l.label, amount: l.amount, note: "Attendance" })),
+        ...items.filter((i) => i.code === "F-051").map((i) => ({ code: "F-051" as const, label: i.label, amount: i.amount })),
+        ...s.letters.filter((l) => l.type === "Fine" && l.status === "issued" && l.employeeId === e.id && l.month === month && l.amount)
+          .map((l) => ({ code: "F-051" as const, label: `Fine letter ${l.number}`, amount: l.amount! })),
+      ];
+      const deductions: PayLine[] = [
+        ...(pct > 0 ? [{ code: "RET" as const, label: "Retention", amount: r0((gross * pct) / 100), note: `${pct}% of gross` }] : []),
+        ...(misc > 0 ? [{ code: "MISC" as const, label: "Miscellaneous", amount: misc }] : []),
+        ...dues,
+        ...fines,
+      ];
+      const totalDeductions = deductions.reduce((t, l) => t + l.amount, 0);
+      const warnings = [...sal.warnings];
+      if (!e.iban) warnings.push("No IBAN – add bank details before transfer.");
+      if (totalDeductions > gross) warnings.push("Deductions are more than the salary.");
+      return {
+        employeeId: e.id, name: e.name, designation: e.designation, department: e.department,
+        earnings, deductions, gross, totalDeductions, net: Math.max(0, gross - totalDeductions), retentionPercent: pct, days,
+        bank: { name: e.bankName, account: e.accountNo, iban: e.iban }, warnings,
+      };
     };
     const find = (month: string) => s.runs.find((r) => r.month === month);
+    const staffFor = (month: string) => hr.employees.filter((e) => e.filingStatus === "Active" && e.joiningDate <= lastDay(month)).map((e) => e.id);
     const rowsFor = (month: string) => {
       const r = find(month);
-      return r?.status === "published" ? r.rows : compute(month, r?.adjustments ?? {});
+      const ids = new Set([...staffFor(month), ...Object.keys(r?.emp ?? {}).filter((id) => r?.emp[id].approved)]);
+      return [...ids].map((id) => r?.emp[id]?.approved?.row ?? computeOne(month, id, r)).filter(Boolean) as PayRow[];
     };
-    const patchRun = (month: string, fn: (r: PayrollRun) => PayrollRun) => update((st) => ({ ...st, runs: st.runs.map((r) => (r.month === month ? fn(r) : r)) }));
-    const issueEffects = (l: HRLetter, by: string) => {
+    const patchEmp = (month: string, ids: string[], fn: (p: EmpPay, id: string) => EmpPay) => update((st) => ({
+      ...st,
+      runs: st.runs.map((r) => (r.month !== month ? r : { ...r, emp: { ...r.emp, ...Object.fromEntries(ids.map((id) => [id, fn(r.emp[id] ?? newEmpPay(), id)])) } })),
+    }));
+    /** Record (or update) the advance/loan instalments taken in this month's salary. */
+    const syncDues = (st: State, month: string, rows: PayRow[], by: string): EmployeeDue[] => st.dues.map((d) => {
+      const row = rows.find((x) => x.employeeId === d.employeeId);
+      if (!row) return d;
+      const line = row.deductions.find((l) => l.code === "ADV" && l.note === d.id);
+      const rest = d.recovered.filter((x) => !(x.month === month && x.how === "payroll"));
+      return line ? { ...d, recovered: [...rest, { month, date: ymd(new Date()), amount: line.amount, how: "payroll" as const, byId: by }] } : { ...d, recovered: rest };
+    });
+    const issueEffects = (l: HRLetter) => {
       const e = hr.employee(l.employeeId);
       if (!e) return;
       if (l.type === "Promotion") hr.saveEmployee({ ...e, designation: l.newDesignation || e.designation, basicSalary: l.newSalary || e.basicSalary });
@@ -160,35 +225,70 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
         if (l.suspendLogin) role.updateAccount(e.id, { suspended: true }, `Login suspended – termination letter ${l.number}`);
       }
       notify(l.employeeId, `${l.type} letter issued to you (${l.number}).`, `/hrm/letters/${l.id}`);
-      void by;
     };
 
     return {
       ...s,
       run: find,
       rowsFor,
-      rowFor: (month, id) => rowsFor(month).find((r) => r.employeeId === id),
-      startRun: (month, by) => { if (!find(month)) update((st) => ({ ...st, runs: [...st.runs, { month, status: "draft", adjustments: {}, rows: [], preparedBy: by, preparedAt: dt(new Date()) }] })); },
-      setAdjustment: (month, id, a) => patchRun(month, (r) => (r.status === "published" ? r : { ...r, adjustments: { ...r.adjustments, [id]: a } })),
-      sendRun: (month, by) => {
-        patchRun(month, (r) => (r.status === "draft" ? { ...r, status: "pending", sentBy: by, sentAt: dt(new Date()) } : r));
-        notify("role:superadmin", `Payroll for ${monthLabel(month)} is ready for your approval.`, `/hrm/payroll?m=${month}`);
+      rowFor: (month, id) => find(month)?.emp[id]?.approved?.row ?? computeOne(month, id, find(month)),
+      liveRow: (month, id) => computeOne(month, id, find(month)),
+      empPay: (month, id) => find(month)?.emp[id],
+      generate: (month, by) => {
+        if (find(month)) return;
+        update((st) => ({ ...st, runs: [...st.runs, { month, auto: false, createdBy: by, createdAt: dt(new Date()), emp: {} }] }));
+        notify("role:superadmin", `Salaries for ${monthLabel(month)} were generated by ${hr.nameOf(by)} and are waiting for your approval.`, `/hrm/payroll?m=${month}`);
       },
-      publishRun: (month, by) => {
+      addItem: (month, ids, code, label, amount, by) => update((st) => ({
+        ...st,
+        items: [...st.items, ...ids.map((employeeId, i) => ({ id: `PI${Date.now().toString(36)}${i}`, month, employeeId, code, label, amount, byId: by, at: dt(new Date()) }))],
+      })),
+      removeItem: (id) => update((st) => ({ ...st, items: st.items.filter((i) => i.id !== id) })),
+      setMonthRetention: (month, id, pct) => patchEmp(month, [id], (p) => ({ ...p, retentionPercent: pct })),
+      saveRule: (r) => update((st) => ({ ...st, rules: [...st.rules.filter((x) => x.employeeId !== r.employeeId), r] })),
+      approve: (month, ids, by) => {
         const r = find(month);
-        if (!r || r.status === "published") return;
-        const rows = compute(month, r.adjustments);
-        const when = dt(new Date());
+        if (!r) return;
+        const rows = ids.filter((id) => !r.emp[id]?.approved).map((id) => computeOne(month, id, r)).filter(Boolean) as PayRow[];
+        if (!rows.length) return;
+        const at = dt(new Date());
         update((st) => ({
           ...st,
-          runs: st.runs.map((x) => (x.month === month ? { ...x, status: "published", rows, publishedBy: by, publishedAt: when } : x)),
-          dues: st.dues.map((d) => {
-            const line = rows.find((row) => row.employeeId === d.employeeId)?.misc.find((l) => l.note === d.id);
-            return line ? { ...d, recovered: [...d.recovered, { month, date: ymd(new Date()), amount: line.amount, how: "payroll" as const, byId: by }] } : d;
-          }),
+          runs: st.runs.map((x) => (x.month !== month ? x : { ...x, emp: { ...x.emp, ...Object.fromEntries(rows.map((row) => [row.employeeId, { ...(x.emp[row.employeeId] ?? newEmpPay()), approved: { row, by, at } }])) } })),
+          dues: syncDues(st, month, rows, by),
         }));
         for (const row of rows) notify(row.employeeId, `Your salary slip for ${monthLabel(month)} is ready: ${pkr(row.net)}.`, `/hrm/payroll/slip/${row.employeeId}?m=${month}`);
-        if (r.sentBy && r.sentBy !== by) notify(r.sentBy, `Payroll for ${monthLabel(month)} was approved and slips are published.`, `/hrm/payroll?m=${month}`);
+      },
+      correct: (month, id, by, note) => {
+        const r = find(month);
+        const old = r?.emp[id]?.approved;
+        const row = computeOne(month, id, r);
+        if (!r || !old || !row) return;
+        const at = dt(new Date());
+        update((st) => ({
+          ...st,
+          runs: st.runs.map((x) => (x.month !== month ? x : { ...x, emp: { ...x.emp, [id]: { ...x.emp[id], approved: { row, by: old.by, at: old.at }, corrections: [...x.emp[id].corrections, { by, at, oldNet: old.row.net, newNet: row.net, note }] } } })),
+          dues: syncDues(st, month, [row], by),
+        }));
+        notify(id, `Your salary slip for ${monthLabel(month)} was corrected: ${pkr(old.row.net)} → ${pkr(row.net)}.`, `/hrm/payroll/slip/${id}?m=${month}`);
+      },
+      setStatus: (month, ids, status, by) => {
+        const at = dt(new Date());
+        patchEmp(month, ids, (p) => ({
+          ...p, status, statusBy: by, statusAt: at,
+          disbursed: status === "disbursed" ? { by, at, date: ymd(new Date()) } : p.disbursed,
+        }));
+        for (const id of ids) notify(id, `Salary status for ${monthLabel(month)}: ${SALARY_STATUS[status].label}.`, "/hrm/payroll");
+      },
+      appeal: (month, id, text) => {
+        const st = find(month)?.emp[id];
+        const holder = Object.values(role.accounts).find((a) => a.profileId === "admin" && !a.suspended)?.employeeId
+          ?? Object.values(role.accounts).find((a) => a.profileId === "superadmin")?.employeeId ?? "E01";
+        const rid = requests?.create({
+          subject: `Salary appeal – ${monthLabel(month)} (${st ? SALARY_STATUS[st.status].label : ""})`,
+          category: "HR, Leave & Attendance", details: text, holderId: holder, attachments: [],
+        }, id);
+        if (rid) patchEmp(month, [id], (p) => ({ ...p, appeals: [...p.appeals, { at: dt(new Date()), requestId: rid, text }] }));
       },
       addDue: (d) => {
         update((st) => ({ ...st, dues: [{ ...d, id: `DU${Date.now().toString(36)}`, createdAt: dt(new Date()), recovered: [] }, ...st.dues] }));
@@ -211,7 +311,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
         };
         update((st) => ({ ...st, letters: [l, ...st.letters], seq: { LT: st.seq.LT + 1 } }));
         if (needsSA) notify("role:superadmin", `${d.type} letter for ${hr.nameOf(d.employeeId)} needs your approval.`, `/hrm/letters/${id}`);
-        else issueEffects(l, d.createdById);
+        else issueEffects(l);
         return id;
       },
       decideLetter: (id, approve, by, patch, note) => {
@@ -221,7 +321,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
           ? { ...l, ...patch, status: "issued", issuedBy: by, issuedAt: dt(new Date()), oldSalary: l.type === "Promotion" ? hr.employee(l.employeeId)?.basicSalary : undefined }
           : { ...l, status: "rejected", rejectNote: note };
         update((st) => ({ ...st, letters: st.letters.map((x) => (x.id === id ? nl : x)) }));
-        if (approve) issueEffects(nl, by);
+        if (approve) issueEffects(nl);
         else notify(l.createdById, `${l.type} letter for ${hr.nameOf(l.employeeId)} was not approved${note ? `: ${note}` : "."}`, `/hrm/letters/${id}`);
       },
       reset: () => {
@@ -229,7 +329,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
         setState(seed(new Date()));
       },
     };
-  }, [state, hr, office, role, update]);
+  }, [state, hr, office, role, requests, update]);
 
   return <PayrollContext.Provider value={value}>{children}</PayrollContext.Provider>;
 }
