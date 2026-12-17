@@ -1,20 +1,18 @@
 "use client";
 
 /**
- * SESSION + ACCESS (sample mode)
- * ------------------------------
- * Who is signed in, what they may do in each module, and the Super Admin's tools to manage accounts:
- * profiles, per-employee permissions, user IDs, password resets, suspend / reinstate.
- *
- * In sample mode everything is kept in this browser. When the database is connected, sign-in moves to the
- * server (hashed passwords, secure session cookie) and these checks are enforced on the server too.
+ * SESSION + ACCESS
+ * ----------------
+ * Uses server-verified HTTP-only session cookies + Supabase Postgres when configured,
+ * falling back to browser localStorage in sample mode.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Role } from "@/lib/roles";
 import {
   defaultAccounts, defaultProfiles, effectivePerm, migrateAccess, ACCESS_VERSION, type Account, type AccessLog, type Level, type ModulePerm, type Profile,
 } from "@/lib/access";
 import { dt } from "@/lib/dates";
+import { persistStoreState, resetStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.access.v1";
 const SESSION = "pinnacle.session.v1";
@@ -23,6 +21,7 @@ type AccessState = { profiles: Profile[]; accounts: Record<string, Account>; log
 
 type Ctx = {
   ready: boolean;
+  remoteMode: boolean;
   now: Date | null;
   /** Signed-in employee (null = signed out). */
   sessionId: string | null;
@@ -38,7 +37,7 @@ type Ctx = {
   canApprove: boolean;
   /** True for the real signed-in Super Admin (even while previewing someone else). */
   isOwner: boolean;
-  login: (userId: string, password: string) => string | null;
+  login: (userId: string, password: string) => Promise<string | null>;
   logout: () => void;
   viewAs: (employeeId: string | null) => void;
   // account management
@@ -62,25 +61,62 @@ function fresh(): AccessState {
 
 export function RoleProvider({ children }: { children: React.ReactNode }) {
   const [now, setNow] = useState<Date | null>(null);
+  const [ready, setReady] = useState(false);
+  const [remoteMode, setRemoteMode] = useState(false);
   const [state, setState] = useState<AccessState | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [viewingAs, setViewingAs] = useState<string | null>(null);
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
-    let s: AccessState | null = null;
-    try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch {}
-    setState(s ? migrateAccess(s) : fresh());
-    try { setSessionId(localStorage.getItem(SESSION)); } catch {}
+    let active = true;
     setNow(new Date());
     const t = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(t);
+
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (res.ok) {
+          const data = (await res.json()) as { remote?: boolean; sessionId?: string | null; access?: AccessState | null };
+          if (data.remote) {
+            if (!active) return;
+            setRemoteMode(true);
+            setSessionId(data.sessionId ?? null);
+            setState(data.access ? migrateAccess(data.access) : { profiles: [], accounts: {}, log: [], version: ACCESS_VERSION });
+            setReady(true);
+            return;
+          }
+        }
+      } catch {}
+
+      if (!active) return;
+      let s: AccessState | null = null;
+      try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch {}
+      setRemoteMode(false);
+      setState(s ? migrateAccess(s) : fresh());
+      try { setSessionId(localStorage.getItem(SESSION)); } catch {}
+      setReady(true);
+    })();
+
+    return () => {
+      active = false;
+      clearInterval(t);
+    };
   }, []);
 
   useEffect(() => {
-    if (state) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
-  }, [state]);
+    if (!ready || !state) return;
+    if (remoteMode) {
+      if (!dirtyRef.current || !sessionId || state.accounts[sessionId]?.profileId !== "superadmin") return;
+      dirtyRef.current = false;
+    }
+    persistStoreState("access", KEY, state, remoteMode);
+  }, [ready, state, remoteMode, sessionId]);
 
-  const update = useCallback((fn: (s: AccessState) => AccessState) => setState((s) => (s ? fn(s) : s)), []);
+  const update = useCallback((fn: (s: AccessState) => AccessState) => {
+    dirtyRef.current = true;
+    setState((s) => (s ? fn(s) : s));
+  }, []);
 
   const value = useMemo<Ctx>(() => {
     const s = state ?? { profiles: [], accounts: {}, log: [] };
@@ -97,7 +133,8 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     const logLine = (text: string): AccessLog => ({ at: dt(new Date()), byId: signedIn ?? "", text });
 
     return {
-      ready: !!state && !!now,
+      ready: ready && !!state && !!now,
+      remoteMode,
       now,
       sessionId: signedIn,
       me,
@@ -110,7 +147,25 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       seesSalary: profile?.id === "superadmin" || (account?.salary ?? profile?.salary ?? false),
       canApprove: profile?.id === "superadmin" || (account?.approve ?? profile?.approve ?? false),
       isOwner,
-      login: (userId, password) => {
+      login: async (userId, password) => {
+        if (remoteMode) {
+          try {
+            const res = await fetch("/api/auth/login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId, password }),
+            });
+            const json = (await res.json()) as { error?: string; sessionId?: string; access?: AccessState };
+            if (!res.ok) return json.error ?? "Wrong User ID or password.";
+            dirtyRef.current = false;
+            if (json.access) setState(migrateAccess(json.access));
+            setSessionId(json.sessionId ?? null);
+            setViewingAs(null);
+            return null;
+          } catch {
+            return "Unable to reach server. Please try again.";
+          }
+        }
         const a = Object.values(s.accounts).find((x) => x.userId.toLowerCase() === userId.trim().toLowerCase());
         if (!a || a.password !== password) return "Wrong User ID or password.";
         if (a.suspended) return "Your account is suspended. Please contact the office.";
@@ -122,7 +177,13 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       logout: () => {
         setSessionId(null);
         setViewingAs(null);
-        try { localStorage.removeItem(SESSION); } catch {}
+        if (remoteMode) {
+          dirtyRef.current = false;
+          fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+          setState({ profiles: [], accounts: {}, log: [], version: ACCESS_VERSION });
+        } else {
+          try { localStorage.removeItem(SESSION); } catch {}
+        }
       },
       viewAs: (id) => setViewingAs(id && id !== signedIn ? id : null),
       profiles: s.profiles,
@@ -177,9 +238,12 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         const { [employeeId]: _, ...rest } = st.accounts;
         return { ...st, accounts: rest };
       }),
-      resetAccess: () => { try { localStorage.removeItem(KEY); } catch {} setState(fresh()); },
+      resetAccess: () => {
+        resetStoreState("access", KEY, remoteMode).catch(() => {});
+        setState(fresh());
+      },
     };
-  }, [state, now, sessionId, viewingAs, update]);
+  }, [ready, remoteMode, state, now, sessionId, viewingAs, update]);
 
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }

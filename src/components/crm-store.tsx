@@ -16,6 +16,7 @@ import { SLA, slaDue, type Priority, type SlaRule } from "@/lib/policy";
 import { dt, parseDt, ymd } from "@/lib/dates";
 import { useRole } from "./role-context";
 import { useOffice } from "./office-store";
+import { loadStoreState, persistStoreState, resetStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.crm.v4";
 
@@ -92,21 +93,34 @@ type Ctx = State & {
 const CRMContext = createContext<Ctx | null>(null);
 
 export function CRMProvider({ children }: { children: React.ReactNode }) {
-  const { now } = useRole();
+  const { now, ready, remoteMode, sessionId } = useRole();
   const office = useOffice();
   const [state, setState] = useState<State | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    if (!now || state) return;
-    let loaded: State | null = null;
-    try { const raw = localStorage.getItem(KEY); if (raw) loaded = JSON.parse(raw); } catch {}
-    setState(loaded ?? fresh(now));
-  }, [now, state]);
+    if (!ready || !now) return;
+    if (remoteMode && !sessionId) {
+      setState(null);
+      setHydrated(false);
+      return;
+    }
+    if (hydrated) return;
+    let active = true;
+    (async () => {
+      const loaded = await loadStoreState<State>("crm", KEY, remoteMode);
+      if (!active) return;
+      setState(loaded ?? fresh(now));
+      setHydrated(true);
+    })();
+    return () => { active = false; };
+  }, [ready, now, remoteMode, sessionId, hydrated]);
 
   useEffect(() => {
-    if (!state) return;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
-  }, [state]);
+    if (!hydrated || !state || !ready) return;
+    if (remoteMode && !sessionId) return;
+    persistStoreState("crm", KEY, state, remoteMode);
+  }, [hydrated, state, ready, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
 
@@ -251,11 +265,11 @@ export function CRMProvider({ children }: { children: React.ReactNode }) {
       addChat: (c) => update((st) => ({ ...st, chats: [{ ...c, id: nextId("CH-", st.chats, 7000) }, ...st.chats] })),
       setExtension: (employeeId, ext) => update((st) => ({ ...st, extensions: { ...st.extensions, [employeeId]: ext } })),
       reset: () => {
-        try { localStorage.removeItem(KEY); } catch {}
+        resetStoreState("crm", KEY, remoteMode).catch(() => {});
         setState(fresh(new Date()));
       },
     };
-  }, [state, now, update, office]);
+  }, [state, now, remoteMode, update, office]);
 
   return <CRMContext.Provider value={value}>{children}</CRMContext.Provider>;
 }

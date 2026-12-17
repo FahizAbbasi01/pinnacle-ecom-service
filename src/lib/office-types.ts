@@ -83,6 +83,6 @@ export interface Notification {
   text: string;
   href: string;
   at: string;
-  kind: "visitor" | "lead" | "ticket" | "leave" | "correction" | "profile" | "request" | "billing" | "notice" | "payroll" | "info";
+  kind: "visitor" | "lead" | "ticket" | "leave" | "correction" | "profile" | "request" | "billing" | "notice" | "payroll" | "task" | "project" | "inventory" | "expense" | "info";
   readBy: string[];
 }

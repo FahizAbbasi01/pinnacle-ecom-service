@@ -14,6 +14,7 @@ import { useRequests } from "./requests-store";
 import { useBilling } from "./billing-store";
 import { usePayroll } from "./payroll-store";
 import { useOffice } from "./office-store";
+import { useOps } from "./ops-store";
 import { LoginPage } from "./login";
 import { MODULE_TONE, TONE } from "@/lib/module-meta";
 import { fmtDt } from "@/lib/dates";
@@ -166,6 +167,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const requests = useRequests();
   const billing = useBilling();
   const payroll = usePayroll();
+  const ops = useOps();
 
   useEffect(() => { setMore(false); setQuick(false); }, [pathname]);
 
@@ -212,14 +214,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </div>
   );
 
-  const resetLink = (
+  const resetLink = (!r.remoteMode || r.isOwner) ? (
     <button
-      onClick={() => { if (confirm("Reset all sample data? Your changes in this browser will be lost.")) { hr?.resetSample(); crm?.reset(); office?.reset(); requests?.reset(); billing?.reset(); payroll?.reset(); } }}
+      onClick={() => {
+        const msg = r.remoteMode
+          ? "Reset all portal data in Supabase back to sample data? Changes will be overwritten."
+          : "Reset all sample data? Your changes in this browser will be lost.";
+        if (confirm(msg)) { hr?.resetSample(); crm?.reset(); office?.reset(); requests?.reset(); billing?.reset(); payroll?.reset(); ops?.reset(); }
+      }}
       className="text-[11px] text-white/35 hover:text-white/70"
     >
-      Sample data · Reset
+      {r.remoteMode ? "Database · Reset sample" : "Sample data · Reset"}
     </button>
-  );
+  ) : null;
 
   const tabs = MOBILE_TABS[role].filter((t) => t.slug === "dashboard" || can(t.slug));
   const moreActive = !tabs.some((t) => isActive(pathname, t.slug));
@@ -231,7 +238,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-gradient-to-b from-navy-900 to-navy-950 lg:flex print:!hidden">
         <div className="px-5 pb-3 pt-5"><BrandBlock /></div>
         {nav}
-        <div className="border-t border-white/10 px-5 py-3">{resetLink}</div>
+        {resetLink && <div className="border-t border-white/10 px-5 py-3">{resetLink}</div>}
       </aside>
 
       <div className="lg:pl-64 print:!pl-0">
@@ -337,7 +344,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button className="text-white/60 hover:text-white" onClick={() => setMore(false)} aria-label="Close menu"><X size={20} /></button>
             </div>
             {nav}
-            <div className="pb-safe border-t border-white/10 px-5 py-3">{resetLink}</div>
+            {resetLink && <div className="pb-safe border-t border-white/10 px-5 py-3">{resetLink}</div>}
           </aside>
         </div>
       )}

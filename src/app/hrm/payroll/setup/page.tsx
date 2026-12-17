@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, Lock, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Lock, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { usePayroll } from "@/components/payroll-store";
 import { useOffice } from "@/components/office-store";
 import { useRole } from "@/components/role-context";
@@ -29,6 +29,8 @@ export default function PayrollSetupPage() {
   const [saved, setSaved] = useState(false);
   const [month, setMonth] = useState("");
   const [bulk, setBulk] = useState<{ code: BulkCode; label: string; amount: number; btype: BenefitType; ids: string[]; dept: string; done?: string }>({ code: "B-021", label: "", amount: 0, btype: "Health Care", ids: [], dept: "" });
+  const [batch, setBatch] = useState<{ code: BulkCode; label: string; amount: number; btype: BenefitType }[]>([]);
+  const [editItem, setEditItem] = useState<{ id: string; code: ItemCode; label: string; amount: number } | null>(null);
   useEffect(() => { if (r.now && !month) setMonth(prevMonth(ymd(r.now).slice(0, 7))); }, [r.now, month]);
 
   if (!p || !office || !r.now || !month) return <Loading />;
@@ -41,7 +43,9 @@ export default function PayrollSetupPage() {
   const bad = Object.values(draft).some((x) => (x.retentionPercent !== undefined && (x.retentionPercent < 0 || x.retentionPercent > 100)) || (x.misc && (!(x.misc.value >= 0) || (x.misc.mode === "percent" && x.misc.value > 100))));
   const depts = Array.from(new Set(employees.map((e) => e.department))).sort();
   const shown = employees.filter((e) => !bulk.dept || e.department === bulk.dept);
-  const bulkOk = bulk.amount > 0 && bulk.ids.length > 0 && (bulk.code === "BE-061" || bulk.label.trim());
+  const draftOk = bulk.amount > 0 && (bulk.code === "BE-061" || bulk.label.trim().length > 0);
+  const totalApply = batch.length + (draftOk ? 1 : 0);
+  const bulkOk = bulk.ids.length > 0 && totalApply > 0;
   const items = p.items.filter((i) => i.month === month);
 
   return (
@@ -143,11 +147,39 @@ export default function PayrollSetupPage() {
               <Field label={bulk.code === "BE-061" ? "Starting from" : "Salary month"}>
                 <Select value={month} onChange={(x) => setMonth(x.target.value)} options={[thisMonth, prevMonth(thisMonth)].map((m) => ({ value: m, label: monthLabel(m) }))} />
               </Field>
-              <Button className="w-full" disabled={!bulkOk} onClick={() => {
-                if (bulk.code === "BE-061") bulk.ids.forEach((id, i) => p.saveBenefit({ id: `BN${Date.now().toString(36)}${i}`, employeeId: id, type: bulk.btype, label: bulk.label.trim() || bulk.btype, monthly: bulk.amount, fromMonth: month, active: true, createdById: me }));
-                else p.addItem(month, bulk.ids, bulk.code, bulk.label.trim(), bulk.amount, me);
-                setBulk({ ...bulk, ids: [], label: "", amount: 0, done: `Added to ${bulk.ids.length} employee${bulk.ids.length > 1 ? "s" : ""}.` });
-              }}>Add to {bulk.ids.length || "…"} employee{bulk.ids.length === 1 ? "" : "s"}</Button>
+              {batch.length > 0 && (
+                <div className="rounded-xl bg-navy-50/70 p-2.5 ring-1 ring-navy-100">
+                  <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-navy-700/70">Queued items ({batch.length})</div>
+                  <ul className="space-y-1">
+                    {batch.map((it, idx) => (
+                      <li key={idx} className="flex items-center gap-2 text-xs">
+                        <Badge color={it.code === "F-051" ? "red" : "brand"}>{it.code}</Badge>
+                        <span className="min-w-0 flex-1 truncate text-navy-900">{it.code === "BE-061" ? (it.label || it.btype) : it.label}</span>
+                        <span className="tabular font-semibold">{pkr(it.amount)}</span>
+                        <button type="button" className="text-slate-400 hover:text-rose-600" aria-label="Remove queued item" onClick={() => setBatch(batch.filter((_, j) => j !== idx))}><Trash2 size={13} /></button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="flex gap-2">
+                <Button variant="secondary" className="shrink-0" disabled={!draftOk} onClick={() => {
+                  setBatch([...batch, { code: bulk.code, label: bulk.label.trim(), amount: bulk.amount, btype: bulk.btype }]);
+                  setBulk({ ...bulk, label: "", amount: 0, done: undefined });
+                }}><Plus size={14} /> Add to list</Button>
+                <Button className="flex-1" disabled={!bulkOk} onClick={() => {
+                  const list = [...batch, ...(draftOk ? [{ code: bulk.code, label: bulk.label.trim(), amount: bulk.amount, btype: bulk.btype }] : [])];
+                  list.forEach((it, bIdx) => {
+                    if (it.code === "BE-061") {
+                      bulk.ids.forEach((id, i) => p.saveBenefit({ id: `BN${Date.now().toString(36)}${bIdx}${i}`, employeeId: id, type: it.btype, label: it.label || it.btype, monthly: it.amount, fromMonth: month, active: true, createdById: me }));
+                    } else {
+                      p.addItem(month, bulk.ids, it.code, it.label, it.amount, me);
+                    }
+                  });
+                  setBatch([]);
+                  setBulk({ ...bulk, ids: [], label: "", amount: 0, done: `Added ${list.length} item${list.length > 1 ? "s" : ""} to ${bulk.ids.length} employee${bulk.ids.length > 1 ? "s" : ""}.` });
+                }}>Apply {totalApply > 1 ? `${totalApply} items ` : ""}to {bulk.ids.length || "…"} employee{bulk.ids.length === 1 ? "" : "s"}</Button>
+              </div>
               {bulk.done && <div className="flex items-center gap-1.5 text-[13px] text-emerald-700"><CheckCircle2 size={15} /> {bulk.done}</div>}
             </div>
           </Card>
@@ -175,11 +207,21 @@ export default function PayrollSetupPage() {
         <Card title={`One-time items – ${monthLabel(month)}`} action={{ label: month === thisMonth ? "Show last month" : "Show this month", onClick: () => setMonth(month === thisMonth ? prevMonth(thisMonth) : thisMonth) }} bodyClass="p-0">
           {items.length === 0 ? <Empty>No one-time items for this month</Empty> : (
             <ul className="divide-y divide-navy-50">
-              {items.map((i) => (
+              {items.map((i) => editItem?.id === i.id ? (
+                <li key={i.id} className="grid items-center gap-2 bg-amber-50/40 px-4 py-2.5 text-[13px] sm:grid-cols-[180px_145px_1fr_110px_auto_auto] sm:px-5">
+                  <span className="truncate font-semibold text-navy-900">{nameOf(i.employeeId)}</span>
+                  <Select value={editItem.code} onChange={(x) => setEditItem({ ...editItem, code: x.target.value as ItemCode })} options={ITEM_CODES.map((c) => ({ value: c, label: `${c} ${CODES[c].name}` }))} />
+                  <Input value={editItem.label} onChange={(x) => setEditItem({ ...editItem, label: x.target.value })} />
+                  <Input type="number" min={1} value={editItem.amount || ""} onChange={(x) => setEditItem({ ...editItem, amount: Number(x.target.value) })} />
+                  <Button size="sm" disabled={!editItem.label.trim() || !(editItem.amount > 0)} onClick={() => { p.updateItem(i.id, { code: editItem.code, label: editItem.label.trim(), amount: editItem.amount }); setEditItem(null); }}>Save</Button>
+                  <Button size="sm" variant="secondary" onClick={() => setEditItem(null)}>Cancel</Button>
+                </li>
+              ) : (
                 <li key={i.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px] sm:px-5">
                   <Badge color={i.code === "F-051" ? "red" : "brand"}>{i.code}</Badge>
                   <span className="min-w-0 flex-1"><b className="text-navy-900">{nameOf(i.employeeId)}</b> · {i.label} <span className="text-xs text-slate-400">by {nameOf(i.byId)}</span></span>
                   <span className="tabular font-semibold">{pkr(i.amount)}</span>
+                  <button className="text-slate-400 hover:text-brand-600" aria-label={`Edit ${i.label}`} onClick={() => setEditItem({ id: i.id, code: i.code, label: i.label, amount: i.amount })}><Pencil size={14} /></button>
                   <button className="text-slate-400 hover:text-rose-600" aria-label={`Remove ${i.label}`} onClick={() => p.removeItem(i.id)}><Trash2 size={14} /></button>
                 </li>
               ))}

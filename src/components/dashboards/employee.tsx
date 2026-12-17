@@ -4,16 +4,14 @@ import { QuickActions } from "../quick-actions";
 import { RequestsCard } from "../requests/widget";
 import { NoticesCard } from "../billing/notices-card";
 import { MySalaryCard } from "../payroll/my-salary";
-import { useState } from "react";
 import { Phone, MessageCircle, Megaphone, CheckCircle2, UserPlus } from "lucide-react";
 import {
   getApprovals, getFollowUpsToday,
   getOpenTickets, getTasks, getVisitorsToday, getProjects,
 } from "@/lib/data";
-import type { Task } from "@/lib/types";
 import { countdown, dateShort, greeting, time } from "@/lib/format";
 import { Badge, Card, Empty, Hero, HeroStat, Progress } from "../ui";
-import { fmtDt, fmtTime } from "@/lib/dates";
+import { fmtDt, fmtTime, parseDt, parseYmd } from "@/lib/dates";
 import Link from "next/link";
 import { OFFICE_POLICY, shiftText } from "@/lib/policy";
 import { useRole } from "../role-context";
@@ -26,6 +24,7 @@ import { useCRM } from "../crm-store";
 import { crmFollowUpsToday, crmOpenTickets, crmVisitorsToday } from "../crm/dashboard-feed";
 import { CheckInCard } from "../hr/attendance-self";
 import { approvalsFeed } from "../hr/dashboard-feed";
+import { useOps } from "../ops-store";
 
 export function EmployeeDashboard({ now }: { now: Date }) {
   const r = useRole();
@@ -35,27 +34,31 @@ export function EmployeeDashboard({ now }: { now: Date }) {
   const who = { id: me, panel: r.role, canApprove: r.canApprove };
   const first = (hr?.nameOf(me) ?? "").split(" ")[0];
   const crm = useCRM();
+  const ops = useOps();
   const myPunch = hr?.punchOf(me, hr.today);
-  const [tasks, setTasks] = useState<Task[]>(getTasks(now).filter((t) => t.assigneeId === me));
+  const tasks = ops
+    ? ops.tasks
+        .filter((t) => t.assigneeId === me)
+        .map((t) => ({ id: t.id, title: t.title, assigneeId: t.assigneeId, dueAt: parseDt(t.dueAt), status: t.status }))
+    : getTasks(now).filter((t) => t.assigneeId === me);
 
   const followUps = (crm ? crmFollowUpsToday(crm) : getFollowUpsToday(now)).filter((f) => f.agentId === me);
   const tickets = (crm ? crmOpenTickets(crm) : getOpenTickets(now)).filter((t) => t.assigneeId === me);
   const visitors = (crm ? crmVisitorsToday(crm) : getVisitorsToday(now)).filter((v) => v.meetToId === me);
-  const projects = getProjects(now).filter((p) => p.officerId === me);
+  const projects = ops
+    ? ops.projects.filter((p) => p.status !== "completed" && (p.officerId === me || p.teamIds.includes(me)))
+    : getProjects(now).filter((p) => p.officerId === me);
   const feed = hr ? approvalsFeed(hr, now, who) : getApprovals(now);
   const requests = feed.filter((a) => a.requesterId === me).slice(0, 5);
   const toApprove = feed.filter((a) => a.mine);
   const notices = (office?.notifications ?? []).filter((n) => n.to === me || n.to === "all").slice(0, 5);
 
-
-  const cycle = (id: string) =>
-    setTasks((ts) =>
-      ts.map((t) =>
-        t.id === id
-          ? { ...t, status: t.status === "pending" ? "in_progress" : t.status === "in_progress" ? "completed" : "pending" }
-          : t,
-      ),
-    );
+  const cycle = (id: string) => {
+    const cur = tasks.find((t) => t.id === id);
+    if (!cur || !ops) return;
+    const next = cur.status === "pending" ? "in_progress" : cur.status === "in_progress" ? "completed" : "pending";
+    ops.addTaskUpdate(id, me, `Status updated to ${next.replace("_", " ")}`, next);
+  };
 
   const statusBadge = { pending: ["gray", "Pending"], in_progress: ["blue", "In progress"], completed: ["green", "Completed"] } as const;
   const stageBadge = {
@@ -173,8 +176,8 @@ export function EmployeeDashboard({ now }: { now: Date }) {
                   <span className="font-medium text-navy-800">{p.client}</span>
                   <span className="tabular text-slate-600">{p.progress}%</span>
                 </div>
-                <div className="mb-1 text-xs text-slate-500">{p.name} · due {dateShort(p.deadline)}</div>
-                <Progress value={p.progress} tone={p.status === "at_risk" ? "amber" : "brand"} />
+                <div className="mb-1 text-xs text-slate-500">{p.name} · due {dateShort(typeof p.deadline === "string" ? parseYmd(p.deadline) : p.deadline)}</div>
+                <Progress value={p.progress} tone={p.status === "delayed" ? "red" : p.status === "at_risk" ? "amber" : "brand"} />
               </li>
             ))}
           </ul>

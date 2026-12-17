@@ -1,8 +1,9 @@
+import { checkRemoteMode } from "./remote-store";
+
 /**
- * FILE STORE (sample mode)
- * Keeps uploaded files (CNIC photos, CVs, PDFs…) inside this browser using
- * IndexedDB, which can hold large files. With the database connected this is
- * replaced by cloud storage; records keep only the file id.
+ * FILE STORE
+ * Uses Supabase Storage (/api/files) when Supabase is configured,
+ * falling back to browser IndexedDB in sample mode.
  */
 const DB = "pinnacle-files";
 const STORE = "files";
@@ -17,6 +18,14 @@ function open(): Promise<IDBDatabase> {
 }
 
 export async function putFile(id: string, file: Blob): Promise<void> {
+  if (await checkRemoteMode()) {
+    const form = new FormData();
+    form.set("id", id);
+    form.set("file", file);
+    const res = await fetch("/api/files", { method: "POST", body: form });
+    if (!res.ok) throw new Error("Upload failed");
+    return;
+  }
   const db = await open();
   await new Promise<void>((res, rej) => {
     const tx = db.transaction(STORE, "readwrite");
@@ -28,6 +37,15 @@ export async function putFile(id: string, file: Blob): Promise<void> {
 }
 
 export async function getFile(id: string): Promise<Blob | undefined> {
+  if (await checkRemoteMode()) {
+    try {
+      const res = await fetch(`/api/files/${encodeURIComponent(id)}`);
+      if (!res.ok) return undefined;
+      return await res.blob();
+    } catch {
+      return undefined;
+    }
+  }
   const db = await open();
   const out = await new Promise<Blob | undefined>((res, rej) => {
     const r = db.transaction(STORE).objectStore(STORE).get(id);
@@ -39,6 +57,12 @@ export async function getFile(id: string): Promise<Blob | undefined> {
 }
 
 export async function deleteFile(id: string): Promise<void> {
+  if (await checkRemoteMode()) {
+    try {
+      await fetch(`/api/files/${encodeURIComponent(id)}`, { method: "DELETE" });
+    } catch {}
+    return;
+  }
   const db = await open();
   await new Promise<void>((res) => {
     const tx = db.transaction(STORE, "readwrite");

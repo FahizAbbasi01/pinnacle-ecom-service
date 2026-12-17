@@ -6,7 +6,7 @@ import { PendingStrip } from "../billing/pending-strip";
 import { NoticesCard } from "../billing/notices-card";
 import { useBilling } from "../billing-store";
 import { totalsOf } from "@/lib/billing-types";
-import { ymd } from "@/lib/dates";
+import { parseYmd, ymd } from "@/lib/dates";
 import { CheckInBar } from "../hr/attendance-self";
 import { Target, AlertTriangle, FolderKanban, Wallet } from "lucide-react";
 import {
@@ -22,6 +22,7 @@ import { useRole } from "../role-context";
 import { useCRM } from "../crm-store";
 import { crmLeads, crmOpenTickets } from "../crm/dashboard-feed";
 import { approvalsFeed, decideFromFeed, todayAttendance } from "../hr/dashboard-feed";
+import { useOps } from "../ops-store";
 
 export function SuperAdminDashboard({ now }: { now: Date }) {
   const hr = useHR();
@@ -30,11 +31,12 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
   const who = { id: r.me, panel: r.role, canApprove: r.canApprove };
   const first = (hr?.nameOf(r.me) ?? "").split(" ")[0];
   const crm = useCRM();
+  const ops = useOps();
   const finance = getFinance(now);
   const leads = crm ? crmLeads(crm) : getLeads(now);
   const tickets = crm ? crmOpenTickets(crm) : getOpenTickets(now);
   const attendance = hr ? todayAttendance(hr) : getAttendanceToday(now);
-  const projects = getProjects(now);
+  const projects = ops?.projects ?? getProjects(now);
   const approvals = (hr ? approvalsFeed(hr, now, who) : getApprovals(now)).filter((a) => a.mine);
 
   const sources: LeadSource[] = ["Social Media", "Website", "Manual", "Other"];
@@ -50,12 +52,16 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
   const pendingDues = billing ? owing.reduce((s, d) => s + totalsOf(d).balance, 0) : finance.pendingDues;
   const owingClients = new Set(owing.map((d) => d.customer.phone)).size;
   const collection = invoiced ? Math.round((received / invoiced) * 100) : 0;
-  const expensePct = Math.round((finance.expenses / finance.expenseLimit) * 100);
+  const monthlyExpenses = ops
+    ? ops.expenses.filter((e) => e.stage === "approved" && e.date.startsWith(month)).reduce((s, e) => s + e.amount, 0)
+    : finance.expenses;
+  const expenseLimit = ops?.expenseSettings.monthlyLimit ?? finance.expenseLimit;
+  const expensePct = expenseLimit ? Math.round((monthlyExpenses / expenseLimit) * 100) : 0;
   const activeProjects = projects.filter((p) => p.status !== "completed");
   const payroll = nextPayrollDate(now);
 
-  const projectTone = { on_track: "green", at_risk: "amber", delayed: "red", completed: "gray" } as const;
-  const projectLabel = { on_track: "On track", at_risk: "At risk", delayed: "Delayed", completed: "Completed" };
+  const projectTone = { on_track: "green", at_risk: "amber", delayed: "red", pending_closure: "blue", completed: "gray" } as const;
+  const projectLabel = { on_track: "On track", at_risk: "At risk", delayed: "Delayed", pending_closure: "Closure pending", completed: "Completed" };
 
   return (
     <>
@@ -68,7 +74,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
           <HeroStat label="Invoiced this month" value={pkrShort(invoiced)} hint={`${liveInv.filter((d) => d.date.startsWith(month)).length} invoices`} />
           <HeroStat label="Payments received" value={pkrShort(received)} hint={invoiced ? `${collection}% of this month` : "This month"} />
           <HeroStat label="Pending recoveries" value={pkrShort(pendingDues)} hint={`From ${owingClients} client${owingClients === 1 ? "" : "s"}`} />
-          <HeroStat label="Monthly expenses" value={pkrShort(finance.expenses)} hint={`${expensePct}% of ${pkrShort(finance.expenseLimit)} limit`} />
+          <HeroStat label="Monthly expenses" value={pkrShort(monthlyExpenses)} hint={`${expensePct}% of ${pkrShort(expenseLimit)} limit`} />
         </div>
       </Hero>
 
@@ -127,7 +133,7 @@ export function SuperAdminDashboard({ now }: { now: Date }) {
                   <span className="truncate font-medium text-navy-800">{p.client}</span>
                   <Badge color={projectTone[p.status]}>{projectLabel[p.status]}</Badge>
                 </div>
-                <div className="mb-1 text-xs text-slate-500">{p.name} · due {dateShort(p.deadline)}</div>
+                <div className="mb-1 text-xs text-slate-500">{p.name} · due {dateShort(typeof p.deadline === "string" ? parseYmd(p.deadline) : p.deadline)}</div>
                 <Progress value={p.progress} tone={p.status === "delayed" ? "red" : p.status === "at_risk" ? "amber" : "brand"} />
               </li>
             ))}

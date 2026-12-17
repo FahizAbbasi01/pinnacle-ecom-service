@@ -8,6 +8,7 @@ import { OfficeProvider } from "@/components/office-store";
 import { RequestsProvider } from "@/components/requests-store";
 import { BillingProvider } from "@/components/billing-store";
 import { PayrollProvider } from "@/components/payroll-store";
+import { OpsProvider } from "@/components/ops-store";
 
 export const metadata: Metadata = {
   title: "Pinnacle Office",
@@ -33,7 +34,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <RequestsProvider>
                   <BillingProvider>
                     <PayrollProvider>
-                      <Shell>{children}</Shell>
+                      <OpsProvider>
+                        <Shell>{children}</Shell>
+                      </OpsProvider>
                     </PayrollProvider>
                   </BillingProvider>
                 </RequestsProvider>

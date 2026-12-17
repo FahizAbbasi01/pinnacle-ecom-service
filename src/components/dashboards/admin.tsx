@@ -4,6 +4,7 @@ import { QuickActions } from "../quick-actions";
 import { RequestsCard } from "../requests/widget";
 import { PendingStrip } from "../billing/pending-strip";
 import { NoticesCard } from "../billing/notices-card";
+import { MySalaryCard } from "../payroll/my-salary";
 import { CheckInBar } from "../hr/attendance-self";
 import { Phone, MessageCircle, Clock } from "lucide-react";
 import {
@@ -18,6 +19,8 @@ import { useRole } from "../role-context";
 import { useCRM } from "../crm-store";
 import { crmFollowUpsToday, crmOpenTickets, crmVisitorsToday } from "../crm/dashboard-feed";
 import { approvalsFeed, decideFromFeed, todayAttendance } from "../hr/dashboard-feed";
+import { useOps } from "../ops-store";
+import { parseDt } from "@/lib/dates";
 
 export function AdminDashboard({ now }: { now: Date }) {
   const hr = useHR();
@@ -25,12 +28,17 @@ export function AdminDashboard({ now }: { now: Date }) {
   const who = { id: r.me, panel: r.role, canApprove: r.canApprove };
   const first = (hr?.nameOf(r.me) ?? "").split(" ")[0];
   const crm = useCRM();
+  const ops = useOps();
   const attendance = hr ? todayAttendance(hr) : getAttendanceToday(now);
   const followUps = crm ? crmFollowUpsToday(crm) : getFollowUpsToday(now);
   const tickets = crm ? crmOpenTickets(crm) : getOpenTickets(now);
   const visitors = crm ? crmVisitorsToday(crm) : getVisitorsToday(now);
   const approvals = (hr ? approvalsFeed(hr, now, who) : getApprovals(now)).filter((a) => a.mine);
-  const overdueTasks = getTasks(now).filter((t) => t.status !== "completed" && t.dueAt < now);
+  const overdueTasks = ops
+    ? ops.tasks
+        .filter((t) => t.status !== "completed" && parseDt(t.dueAt) < now)
+        .map((t) => ({ id: t.id, title: t.title, assigneeId: t.assigneeId, dueAt: parseDt(t.dueAt) }))
+    : getTasks(now).filter((t) => t.status !== "completed" && t.dueAt < now);
 
   const pendingFU = followUps.filter((f) => !f.done);
   const breached = withSla(tickets, now, crm?.sla).filter((t) => t.cd.overdue).length;
@@ -57,6 +65,7 @@ export function AdminDashboard({ now }: { now: Date }) {
       <PendingStrip />
       <RequestsCard />
       <NoticesCard className="mb-5" />
+      <MySalaryCard className="mb-5" limit={2} />
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Card title="Daily attendance" action={{ label: "Attendance sheet", href: "/hrm/attendance" }}>
@@ -125,7 +134,7 @@ export function AdminDashboard({ now }: { now: Date }) {
                   <li key={t.id} className="flex items-center justify-between gap-2 py-2 text-[13px]">
                     <div className="min-w-0">
                       <div className="truncate text-navy-800">{t.title}</div>
-                      <div className="text-xs text-slate-500">{employeeName(t.assigneeId)}</div>
+                      <div className="text-xs text-slate-500">{hr?.nameOf(t.assigneeId) ?? employeeName(t.assigneeId)}</div>
                     </div>
                     <Badge color="red">Due {dateShort(t.dueAt)}</Badge>
                   </li>

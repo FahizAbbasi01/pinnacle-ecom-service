@@ -10,6 +10,7 @@ import type { ChangeLog, Notification, Policy, Service } from "@/lib/office-type
 import { applyPolicy } from "@/lib/policy";
 import { dt, ymd } from "@/lib/dates";
 import { useRole } from "./role-context";
+import { loadStoreState, persistStoreState, resetStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.office.v1";
 
@@ -81,25 +82,38 @@ type Ctx = State & {
 const OfficeContext = createContext<Ctx | null>(null);
 
 export function OfficeProvider({ children }: { children: React.ReactNode }) {
-  const { now, sessionId } = useRole();
+  const { now, sessionId, ready, remoteMode } = useRole();
   const [state, setState] = useState<State | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    if (!now || state) return;
-    let s: State | null = null;
-    try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch {}
-    // Payroll update: retention is now 15% of gross salary by default.
-    if (s && !s.policy.retentionOfGross) s = { ...s, policy: { ...s.policy, retentionPercent: 15, retentionOfGross: true } };
-    const st = s ?? fresh(now);
-    applyPolicy(st.policy);
-    setState(st);
-  }, [now, state]);
+    if (!ready || !now) return;
+    if (remoteMode && !sessionId) {
+      setState(null);
+      setHydrated(false);
+      return;
+    }
+    if (hydrated) return;
+    let active = true;
+    (async () => {
+      let s = await loadStoreState<State>("office", KEY, remoteMode);
+      if (!active) return;
+      // Payroll update: retention is now 15% of gross salary by default.
+      if (s && !s.policy.retentionOfGross) s = { ...s, policy: { ...s.policy, retentionPercent: 15, retentionOfGross: true } };
+      const st = s ?? fresh(now);
+      applyPolicy(st.policy);
+      setState(st);
+      setHydrated(true);
+    })();
+    return () => { active = false; };
+  }, [ready, now, remoteMode, sessionId, hydrated]);
 
   useEffect(() => {
-    if (!state) return;
+    if (!hydrated || !state || !ready) return;
     applyPolicy(state.policy);
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
-  }, [state]);
+    if (remoteMode && !sessionId) return;
+    persistStoreState("office", KEY, state, remoteMode);
+  }, [hydrated, state, ready, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
 
@@ -143,11 +157,11 @@ export function OfficeProvider({ children }: { children: React.ReactNode }) {
         notifications: st.notifications.map((x) => (ids.includes(x.id) && !x.readBy.includes(who) ? { ...x, readBy: [...x.readBy, who] } : x)),
       })),
       reset: () => {
-        try { localStorage.removeItem(KEY); } catch {}
+        resetStoreState("office", KEY, remoteMode).catch(() => {});
         setState(fresh(new Date()));
       },
     };
-  }, [state, sessionId, update]);
+  }, [state, sessionId, remoteMode, update]);
 
   return <OfficeContext.Provider value={value}>{children}</OfficeContext.Provider>;
 }

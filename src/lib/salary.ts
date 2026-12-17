@@ -8,6 +8,8 @@ import { minutesOf, monthDays, parseYmd } from "./dates";
 export interface SalaryLine { label: string; amount: number; note?: string }
 export interface SalaryResult {
   basic: number;
+  benefits: number;
+  gross: number;
   dayRate: number;
   workingDays: number;
   deductions: SalaryLine[];
@@ -23,6 +25,7 @@ export interface SalaryResult {
 export function calcSalary(args: {
   employeeId: string;
   basic: number;
+  benefits?: number;
   year: number;
   month0: number;
   upTo: string; // count attendance up to this date (e.g. today)
@@ -32,6 +35,8 @@ export function calcSalary(args: {
   status: (date: string) => string;
 }): SalaryResult {
   const { policy: p, basic } = args;
+  const benefits = args.benefits ?? 0;
+  const gross = basic + benefits;
   const days = monthDays(args.year, args.month0);
   const isWorking = (d: string) => p.workingDays.includes(parseYmd(d).getDay()) && !args.holidays.includes(d);
   const workingDays = days.filter(isWorking).length || 1;
@@ -65,11 +70,11 @@ export function calcSalary(args: {
   });
   if (absents) deductions.push({ label: `Absent (${absents} day${absents > 1 ? "s" : ""})`, amount: round(absents * p.absentDays * dayRate), note: `${p.absentDays} day's salary each` });
 
-  const fixed: SalaryLine[] = p.retentionPercent > 0 ? [{ label: "Retention", amount: round((p.retentionPercent / 100) * basic), note: `${p.retentionPercent}% of gross` }] : [];
+  const fixed: SalaryLine[] = p.retentionPercent > 0 ? [{ label: "Retention", amount: round((p.retentionPercent / 100) * gross), note: `${p.retentionPercent}% of gross` }] : [];
   const misc: SalaryLine[] = (p.misc[args.employeeId] ?? []).map((m) => ({ label: m.label, amount: round(m.amount) }));
   const totalDeductions = [...deductions, ...fixed, ...misc].reduce((s, l) => s + l.amount, 0);
   const warnings: string[] = [];
-  if (totalDeductions > basic) warnings.push("Deductions are more than the salary.");
-  else if (totalDeductions > basic * 0.5) warnings.push("Deductions are more than half the salary – please check.");
-  return { basic, dayRate, workingDays, deductions, fixed, misc, totalDeductions, net: basic - totalDeductions, warnings };
+  if (totalDeductions > gross) warnings.push("Deductions are more than the salary.");
+  else if (totalDeductions > gross * 0.5) warnings.push("Deductions are more than half the salary – please check.");
+  return { basic, benefits, gross, dayRate, workingDays, deductions, fixed, misc, totalDeductions, net: gross - totalDeductions, warnings };
 }

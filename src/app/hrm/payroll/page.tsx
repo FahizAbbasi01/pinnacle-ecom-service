@@ -230,6 +230,7 @@ function EditSalary({ month, employeeId, onClose }: { month: string; employeeId:
   const office = useOffice();
   const { me, nameOf } = useActor();
   const [item, setItem] = useState<{ code: ItemCode; label: string; amount: number }>({ code: "B-021", label: "", amount: 0 });
+  const [editItem, setEditItem] = useState<{ id: string; code: ItemCode; label: string; amount: number } | null>(null);
   const [note, setNote] = useState("");
   const live = p.liveRow(month, employeeId);
   const e = p.empPay(month, employeeId);
@@ -238,8 +239,10 @@ function EditSalary({ month, employeeId, onClose }: { month: string; employeeId:
   const items = p.items.filter((i) => i.month === month && i.employeeId === employeeId);
   const rule = p.rules.find((x) => x.employeeId === employeeId);
   const defPct = rule?.retentionPercent ?? office?.policy.retentionPercent ?? 15;
-  const changed = approved && approved.row.net !== live.net;
+  const sig = (row: PayRow) => JSON.stringify({ e: row.earnings, d: row.deductions, g: row.gross, td: row.totalDeductions, n: row.net, rp: row.retentionPercent });
+  const changed = !!approved && sig(approved.row) !== sig(live);
   const addOk = item.amount > 0 && item.label.trim();
+  const isSA = r.role === "superadmin";
 
   return (
     <Modal wide title={`${live.name} – ${monthLabel(month)}`} onClose={onClose} footer={approved ? <>
@@ -269,11 +272,20 @@ function EditSalary({ month, employeeId, onClose }: { month: string; employeeId:
         <div className="mb-2 text-[13px] font-semibold text-navy-900">One-time items this month</div>
         {items.length === 0 ? <p className="text-xs text-slate-500">None.</p> : (
           <ul className="mb-2 space-y-1">
-            {items.map((i) => (
+            {items.map((i) => editItem?.id === i.id ? (
+              <li key={i.id} className="grid gap-1.5 rounded-lg bg-white p-2 ring-1 ring-navy-100 sm:grid-cols-[140px_1fr_100px_auto_auto]">
+                <Select value={editItem.code} onChange={(x) => setEditItem({ ...editItem, code: x.target.value as ItemCode })} options={ITEM_CODES.map((c) => ({ value: c, label: `${c} ${CODES[c].name}` }))} />
+                <Input value={editItem.label} onChange={(x) => setEditItem({ ...editItem, label: x.target.value })} />
+                <Input type="number" min={1} value={editItem.amount || ""} onChange={(x) => setEditItem({ ...editItem, amount: Number(x.target.value) })} />
+                <Button size="sm" disabled={!editItem.label.trim() || !(editItem.amount > 0)} onClick={() => { p.updateItem(i.id, { code: editItem.code, label: editItem.label.trim(), amount: editItem.amount }); setEditItem(null); }}>Save</Button>
+                <Button size="sm" variant="secondary" onClick={() => setEditItem(null)}>Cancel</Button>
+              </li>
+            ) : (
               <li key={i.id} className="flex items-center gap-2 text-[13px]">
                 <Badge color={i.code === "F-051" ? "red" : "brand"}>{i.code}</Badge>
                 <span className="min-w-0 flex-1 truncate">{i.label}</span>
                 <span className="tabular font-semibold">{pkr(i.amount)}</span>
+                <button className="text-slate-400 hover:text-brand-600" aria-label={`Edit ${i.label}`} onClick={() => setEditItem({ id: i.id, code: i.code, label: i.label, amount: i.amount })}><Pencil size={13} /></button>
                 <button className="text-slate-400 hover:text-rose-600" aria-label={`Remove ${i.label}`} onClick={() => p.removeItem(i.id)}><Trash2 size={14} /></button>
               </li>
             ))}
@@ -292,15 +304,26 @@ function EditSalary({ month, employeeId, onClose }: { month: string; employeeId:
           <Input type="number" min={0} max={100} step={0.5} value={e?.retentionPercent ?? ""} placeholder={String(defPct)}
             onChange={(x) => p.setMonthRetention(month, employeeId, x.target.value === "" ? undefined : Math.min(100, Math.max(0, Number(x.target.value))))} />
         </Field>
-        <Field label="Miscellaneous" hint={r.role === "superadmin" ? "Change it in Payroll Setup" : "Set by the Super Admin"}>
-          <div className="flex h-10 items-center text-[13px] text-navy-800">
-            {rule?.misc ? (rule.misc.mode === "percent" ? `${rule.misc.value}% of gross` : `${pkr(rule.misc.value)} fixed`) : "From Office Policy"} every month
-            {r.role === "superadmin" && <Link href="/hrm/payroll/setup" className="ml-2 text-xs font-semibold text-brand-600">Edit</Link>}
-          </div>
+        <Field label="Miscellaneous" hint={isSA ? "Fixed monthly rule (applies every month until changed)" : "Set by the Super Admin"}>
+          {isSA ? (
+            <div className="flex items-center gap-1.5">
+              <Select className="!w-36" value={rule?.misc?.mode ?? ""}
+                onChange={(x) => p.saveRule({ ...(rule ?? { employeeId }), misc: x.target.value ? { mode: x.target.value as "percent" | "fixed", value: rule?.misc?.value ?? 0, label: "Miscellaneous" } : undefined })}
+                options={[{ value: "", label: "None / Policy" }, { value: "fixed", label: "Fixed Rs" }, { value: "percent", label: "% of gross" }]} />
+              {rule?.misc && (
+                <Input type="number" min={0} max={rule.misc.mode === "percent" ? 100 : undefined} className="!w-28" value={rule.misc.value || ""}
+                  onChange={(x) => p.saveRule({ ...(rule ?? { employeeId }), misc: { ...rule.misc!, value: Math.max(0, Number(x.target.value)) } })} />
+              )}
+            </div>
+          ) : (
+            <div className="flex h-10 items-center text-[13px] text-navy-800">
+              {rule?.misc ? (rule.misc.mode === "percent" ? `${rule.misc.value}% of gross` : `${pkr(rule.misc.value)} fixed`) : "From Office Policy"} every month
+            </div>
+          )}
         </Field>
       </div>
       {approved && (
-        <Field label="Reason for the correction *" className="mt-3" hint={changed ? `Net changes ${pkr(approved.row.net)} → ${pkr(live.net)}` : "Make a change above first"}>
+        <Field label="Reason for the correction *" className="mt-3" hint={changed ? `Updated: Gross ${pkr(live.gross)} · Deductions ${pkr(live.totalDeductions)} · Net ${pkr(live.net)}` : "Make a change above first"}>
           <Textarea rows={2} value={note} onChange={(x) => setNote(x.target.value)} />
         </Field>
       )}

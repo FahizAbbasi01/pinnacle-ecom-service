@@ -6,16 +6,20 @@ import { useRole } from "./role-context";
 import { DEMO_PASSWORD } from "@/lib/access";
 
 export function LoginPage() {
-  const { login } = useRole();
+  const { login, remoteMode } = useRole();
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId.trim() || !password) return setError("Enter your User ID and password.");
-    setError(login(userId, password) ?? "");
+    setBusy(true);
+    const err = await login(userId, password);
+    setBusy(false);
+    setError(err ?? "");
   };
 
   return (
@@ -65,16 +69,18 @@ export function LoginPage() {
 
           {error && <div className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-[13px] font-medium text-rose-700">{error}</div>}
 
-          <button type="submit" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 text-[15px] font-bold text-white shadow-lg shadow-brand-900/20 hover:bg-brand-700 active:scale-[0.99]">
-            <LogIn size={17} /> Sign in
+          <button type="submit" disabled={busy} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 text-[15px] font-bold text-white shadow-lg shadow-brand-900/20 hover:bg-brand-700 active:scale-[0.99] disabled:opacity-60">
+            <LogIn size={17} /> {busy ? "Signing in…" : "Sign in"}
           </button>
 
-          <p className="mt-4 text-center text-xs text-navy-700/60">Forgot your password? Ask the office Admin to reset it.</p>
+          <p className="mt-4 text-center text-xs text-navy-700/60">Forgot your password? Ask the Super Admin to reset it.</p>
 
-          <div className="mt-6 rounded-xl bg-amber-50 p-3 text-[11.5px] leading-relaxed text-amber-800 ring-1 ring-amber-100">
-            <b>Demo sign-ins</b> (password <code className="font-mono">{DEMO_PASSWORD}</code>):<br />
-            PES-001 Super Admin · PES-002 Admin · PES-003 Supervisor · PES-007 Sales · PES-012 Support · PES-010 Reception · PES-006 Accounts
-          </div>
+          {!remoteMode && (
+            <div className="mt-6 rounded-xl bg-amber-50 p-3 text-[11.5px] leading-relaxed text-amber-800 ring-1 ring-amber-100">
+              <b>Demo sign-ins</b> (password <code className="font-mono">{DEMO_PASSWORD}</code>):<br />
+              PES-001 Super Admin · PES-002 Admin · PES-003 Supervisor · PES-007 Sales · PES-012 Support · PES-010 Reception · PES-006 Accounts
+            </div>
+          )}
         </form>
       </div>
     </div>

@@ -17,6 +17,7 @@ import { useRole } from "./role-context";
 import { useHR } from "./hr-store";
 import { useOffice } from "./office-store";
 import { useRequests } from "./requests-store";
+import { loadStoreState, persistStoreState, resetStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.payroll.v3";
 
@@ -75,6 +76,7 @@ type Ctx = State & {
   empPay: (month: string, employeeId: string) => EmpPay | undefined;
   generate: (month: string, by: string) => void;
   addItem: (month: string, employeeIds: string[], code: ItemCode, label: string, amount: number, by: string) => void;
+  updateItem: (id: string, patch: Partial<Pick<PayItem, "code" | "label" | "amount">>) => void;
   removeItem: (id: string) => void;
   setMonthRetention: (month: string, employeeId: string, pct: number | undefined) => void;
   saveRule: (r: EmpRule) => void;
@@ -99,30 +101,44 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
   const office = useOffice();
   const requests = useRequests();
   const [state, setState] = useState<State | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    if (!role.now || state) return;
-    let s: State | null = null;
-    try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch {}
-    setState(s ?? seed(role.now));
-  }, [role.now, state]);
+    if (!role.ready || !role.now) return;
+    if (role.remoteMode && !role.sessionId) {
+      setState(null);
+      setHydrated(false);
+      return;
+    }
+    if (hydrated) return;
+    let active = true;
+    (async () => {
+      const s = await loadStoreState<State>("payroll", KEY, role.remoteMode);
+      if (!active) return;
+      setState(s ?? seed(role.now!));
+      setHydrated(true);
+    })();
+    return () => { active = false; };
+  }, [role.ready, role.now, role.remoteMode, role.sessionId, hydrated]);
 
   // Automatic job: from the payroll day (10th), last month's salaries are generated from the fixed rules
-  // and wait for the Super Admin's approval. (With the database this runs on the server every month.)
+  // and wait for the Super Admin's approval. (With the database this also runs via Vercel Cron on /api/cron/payroll.)
   useEffect(() => {
-    if (!state || !role.now || !office) return;
+    if (!hydrated || !state || !role.now || !office) return;
+    if (role.remoteMode && !role.sessionId) return;
     const today = ymd(role.now);
     if (Number(today.slice(8, 10)) < office.policy.payrollDay) return;
     const month = prevMonth(today.slice(0, 7));
     if (state.runs.some((r) => r.month === month)) return;
     setState((st) => (st && !st.runs.some((r) => r.month === month) ? { ...st, runs: [...st.runs, { month, auto: true, createdBy: "system", createdAt: dt(role.now!), emp: {} }] } : st));
     office.notify({ to: "role:superadmin", text: `Salaries for ${monthLabel(month)} were generated automatically and are waiting for your approval.`, href: `/hrm/payroll?m=${month}`, kind: "payroll" });
-  }, [state, role.now, office]);
+  }, [hydrated, state, role.now, role.remoteMode, role.sessionId, office]);
 
   useEffect(() => {
-    if (!state) return;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
-  }, [state]);
+    if (!hydrated || !state || !role.ready) return;
+    if (role.remoteMode && !role.sessionId) return;
+    persistStoreState("payroll", KEY, state, role.remoteMode);
+  }, [hydrated, state, role.ready, role.remoteMode, role.sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
 
@@ -243,9 +259,17 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
         ...st,
         items: [...st.items, ...ids.map((employeeId, i) => ({ id: `PI${Date.now().toString(36)}${i}`, month, employeeId, code, label, amount, byId: by, at: dt(new Date()) }))],
       })),
+      updateItem: (id, patch) => update((st) => ({
+        ...st,
+        items: st.items.map((i) => (i.id === id ? { ...i, ...patch } : i)),
+      })),
       removeItem: (id) => update((st) => ({ ...st, items: st.items.filter((i) => i.id !== id) })),
       setMonthRetention: (month, id, pct) => patchEmp(month, [id], (p) => ({ ...p, retentionPercent: pct })),
-      saveRule: (r) => update((st) => ({ ...st, rules: [...st.rules.filter((x) => x.employeeId !== r.employeeId), r] })),
+      saveRule: (r) => update((st) => {
+        const prev = st.rules.find((x) => x.employeeId === r.employeeId);
+        const next = role.role === "superadmin" ? r : { ...r, misc: prev?.misc };
+        return { ...st, rules: [...st.rules.filter((x) => x.employeeId !== r.employeeId), next] };
+      }),
       approve: (month, ids, by) => {
         const r = find(month);
         if (!r) return;
@@ -325,7 +349,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
         else notify(l.createdById, `${l.type} letter for ${hr.nameOf(l.employeeId)} was not approved${note ? `: ${note}` : "."}`, `/hrm/letters/${id}`);
       },
       reset: () => {
-        try { localStorage.removeItem(KEY); } catch {}
+        resetStoreState("payroll", KEY, role.remoteMode).catch(() => {});
         setState(seed(new Date()));
       },
     };

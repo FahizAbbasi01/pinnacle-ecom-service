@@ -5,10 +5,12 @@ import { AlertTriangle, Lock, Plus, Save, Trash2, Calculator } from "lucide-reac
 import { useRole } from "@/components/role-context";
 import { useHR } from "@/components/hr-store";
 import { useOffice } from "@/components/office-store";
+import { usePayroll } from "@/components/payroll-store";
 import { PersonSelect } from "@/components/crm/common";
 import { Button, Field, Input, Loading, Select, Tabs } from "@/components/forms";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
 import { CHAINS, type Chain, type LateSlab, type MiscItem, type Policy } from "@/lib/office-types";
+import { benefitApplies } from "@/lib/payroll-types";
 import { calcSalary } from "@/lib/salary";
 import { fmtDt, parseYmd } from "@/lib/dates";
 import { pkr } from "@/lib/format";
@@ -82,6 +84,7 @@ export default function PolicyPage() {
   const r = useRole();
   const hr = useHR();
   const office = useOffice();
+  const payroll = usePayroll();
   const [tab, setTab] = useState<Tab>("time");
   const [draft, setDraft] = useState<Policy | null>(null);
   const [tried, setTried] = useState(false);
@@ -119,8 +122,12 @@ export default function PolicyPage() {
   // Salary preview with the draft policy
   const pe = hr.employee(preview);
   const now = r.now ?? new Date();
+  const curMonth = hr.today.slice(0, 7);
+  const previewBenefits = pe && payroll
+    ? payroll.benefits.filter((b) => b.employeeId === pe.id && benefitApplies(b, curMonth)).reduce((s, b) => s + b.monthly, 0)
+    : 0;
   const sal = pe ? calcSalary({
-    employeeId: pe.id, basic: pe.basicSalary, year: now.getFullYear(), month0: now.getMonth(), upTo: hr.today, policy: p,
+    employeeId: pe.id, basic: pe.basicSalary, benefits: previewBenefits, year: now.getFullYear(), month0: now.getMonth(), upTo: hr.today, policy: p,
     holidays: hr.holidays.map((h) => h.date), punchIn: (d) => hr.punchOf(pe.id, d)?.checkIn, status: (d) => hr.statusOf(pe.id, d),
   }) : null;
 
@@ -252,6 +259,12 @@ export default function PolicyPage() {
             {sal && pe && (
               <div className="text-[13px]">
                 <div className="flex justify-between py-1"><span>Basic salary</span><b className="tabular">{pkr(sal.basic)}</b></div>
+                {sal.benefits > 0 && (
+                  <>
+                    <div className="flex justify-between py-1"><span>Benefits (BE-061)</span><b className="tabular">{pkr(sal.benefits)}</b></div>
+                    <div className="flex justify-between border-t border-navy-50 py-1 font-semibold"><span>Gross salary</span><b className="tabular">{pkr(sal.gross)}</b></div>
+                  </>
+                )}
                 <div className="flex justify-between py-1 text-xs text-slate-500"><span>{sal.workingDays} working days this month · day rate</span><span className="tabular">{pkr(sal.dayRate)}</span></div>
                 {[["Attendance", sal.deductions], ["Fixed", sal.fixed], ["Miscellaneous", sal.misc]].map(([title, lines]) => (lines as typeof sal.misc).length > 0 && (
                   <div key={title as string} className="mt-2 border-t border-navy-50 pt-2">

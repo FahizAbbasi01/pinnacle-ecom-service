@@ -23,6 +23,7 @@ import { useRole } from "./role-context";
 import { useOffice } from "./office-store";
 import { STEP_LABEL, firstStage, nextStage as stepAfter, pathFor, targetFor } from "@/lib/approvals";
 import type { ApprovalStep } from "@/lib/hr-types";
+import { loadStoreState, persistStoreState, resetStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.hr.v2";
 
@@ -99,24 +100,34 @@ let counter = Date.now() % 100000;
 const uid = (p: string) => `${p}-${++counter}`;
 
 export function HRProvider({ children }: { children: React.ReactNode }) {
-  const { now, panelOf } = useRole();
+  const { now, ready, remoteMode, sessionId, panelOf } = useRole();
   const office = useOffice();
   const [state, setState] = useState<State | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    if (!now || state) return;
-    let loaded: State | null = null;
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) loaded = JSON.parse(raw) as State;
-    } catch {}
-    setState(loaded ? topUp(loaded, now) : freshState(now));
-  }, [now, state]);
+    if (!ready || !now) return;
+    if (remoteMode && !sessionId) {
+      setState(null);
+      setHydrated(false);
+      return;
+    }
+    if (hydrated) return;
+    let active = true;
+    (async () => {
+      const loaded = await loadStoreState<State>("hr", KEY, remoteMode);
+      if (!active) return;
+      setState(loaded ? topUp(loaded, now) : freshState(now));
+      setHydrated(true);
+    })();
+    return () => { active = false; };
+  }, [ready, now, remoteMode, sessionId, hydrated]);
 
   useEffect(() => {
-    if (!state) return;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
-  }, [state]);
+    if (!hydrated || !state || !ready) return;
+    if (remoteMode && !sessionId) return;
+    persistStoreState("hr", KEY, state, remoteMode);
+  }, [hydrated, state, ready, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
   const today = now ? ymd(now) : "";
@@ -277,11 +288,11 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
       addHoliday: (h) => update((st) => ({ ...st, holidays: [...st.holidays.filter((x) => x.date !== h.date), h].sort((a, b) => a.date.localeCompare(b.date)) })),
       removeHoliday: (date) => update((st) => ({ ...st, holidays: st.holidays.filter((h) => h.date !== date) })),
       resetSample: () => {
-        try { localStorage.removeItem(KEY); } catch {}
+        resetStoreState("hr", KEY, remoteMode).catch(() => {});
         setState(freshState(new Date()));
       },
     };
-  }, [state, now, today, update, office, panelOf]);
+  }, [state, now, today, remoteMode, update, office, panelOf]);
 
   return <HRContext.Provider value={value}>{children}</HRContext.Provider>;
 }

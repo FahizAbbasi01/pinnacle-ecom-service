@@ -123,4 +123,20 @@ export const MODULE_HELP: Record<string, { all?: string } & Partial<Record<Role,
     all: "Who came, who was late and who is on leave. Leave and correction requests wait for you here.",
     employee: "Check in when you arrive and check out when you leave. Apply for leave here too.",
   },
+  "hrm/tasks": {
+    all: "Daily tasks and numeric targets for staff. Open a task to post a work update or change its progress.",
+    employee: "Your tasks and targets. Tap one to update progress or mark it completed.",
+  },
+  "hrm/projects": {
+    all: "Client projects, milestone checklists and delivery status. Final delivery closure requires Super Admin approval.",
+    employee: "Projects assigned to you or your team. Tick milestones as you complete them and log progress updates.",
+  },
+  "hrm/inventory": {
+    all: "Company assets, stock levels and who holds which item. New stock needs Super Admin approval.",
+    employee: "Laptops, equipment and items currently issued to you.",
+  },
+  "hrm/expenses": {
+    all: "Office expenses and staff claims against the monthly budget. Above the limit goes to the Super Admin.",
+    employee: "Submit expense claims with receipts and track when they are approved and paid.",
+  },
 };

@@ -19,6 +19,7 @@ import { seedClients } from "@/lib/crm-seed";
 import { pkr } from "@/lib/format";
 import { useRole } from "./role-context";
 import { useOffice } from "./office-store";
+import { loadStoreState, persistStoreState, resetStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.billing.v2";
 
@@ -156,21 +157,34 @@ type Ctx = {
 const BillingContext = createContext<Ctx | null>(null);
 
 export function BillingProvider({ children }: { children: React.ReactNode }) {
-  const { now } = useRole();
+  const { now, ready, remoteMode, sessionId } = useRole();
   const office = useOffice();
   const [state, setState] = useState<State | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    if (!now || state) return;
-    let s: State | null = null;
-    try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch {}
-    setState(s ?? seed(now));
-  }, [now, state]);
+    if (!ready || !now) return;
+    if (remoteMode && !sessionId) {
+      setState(null);
+      setHydrated(false);
+      return;
+    }
+    if (hydrated) return;
+    let active = true;
+    (async () => {
+      const s = await loadStoreState<State>("billing", KEY, remoteMode);
+      if (!active) return;
+      setState(s ?? seed(now));
+      setHydrated(true);
+    })();
+    return () => { active = false; };
+  }, [ready, now, remoteMode, sessionId, hydrated]);
 
   useEffect(() => {
-    if (!state) return;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
-  }, [state]);
+    if (!hydrated || !state || !ready) return;
+    if (remoteMode && !sessionId) return;
+    persistStoreState("billing", KEY, state, remoteMode);
+  }, [hydrated, state, ready, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
 
@@ -337,11 +351,11 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       updateNotice: (id, p) => update((st) => ({ ...st, notices: st.notices.map((n) => (n.id === id ? { ...n, ...p } : n)) })),
       deleteNotice: (id) => update((st) => ({ ...st, notices: st.notices.filter((n) => n.id !== id) })),
       reset: () => {
-        try { localStorage.removeItem(KEY); } catch {}
+        resetStoreState("billing", KEY, remoteMode).catch(() => {});
         setState(seed(new Date()));
       },
     };
-  }, [state, update, office]);
+  }, [state, remoteMode, update, office]);
 
   return <BillingContext.Provider value={value}>{children}</BillingContext.Provider>;
 }

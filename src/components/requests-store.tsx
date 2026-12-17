@@ -11,6 +11,7 @@ import { REQUEST_STATUS } from "@/lib/request-types";
 import { dt } from "@/lib/dates";
 import { useRole } from "./role-context";
 import { useOffice } from "./office-store";
+import { loadStoreState, persistStoreState, resetStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.requests.v2";
 
@@ -68,32 +69,36 @@ type Ctx = {
 const RequestsContext = createContext<Ctx | null>(null);
 
 export function RequestsProvider({ children }: { children: React.ReactNode }) {
-  const { now } = useRole();
+  const { now, ready, remoteMode, sessionId } = useRole();
   const office = useOffice();
   const [state, setState] = useState<State | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    if (!now || state) return;
-    let loaded: State | null = null;
-    try { const raw = localStorage.getItem(KEY); if (raw) loaded = JSON.parse(raw); } catch {}
-    setState(loaded ?? seed(now));
-  }, [now, state]);
+    if (!ready || !now) return;
+    if (remoteMode && !sessionId) {
+      setState(null);
+      setHydrated(false);
+      return;
+    }
+    if (hydrated) return;
+    let active = true;
+    (async () => {
+      const loaded = await loadStoreState<State>("requests", KEY, remoteMode);
+      if (!active) return;
+      setState(loaded ?? seed(now));
+      setHydrated(true);
+    })();
+    return () => { active = false; };
+  }, [ready, now, remoteMode, sessionId, hydrated]);
 
-  const save = useCallback((s: State) => {
-    try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
-  }, []);
+  useEffect(() => {
+    if (!hydrated || !state || !ready) return;
+    if (remoteMode && !sessionId) return;
+    persistStoreState("requests", KEY, state, remoteMode);
+  }, [hydrated, state, ready, remoteMode, sessionId]);
 
-  const update = useCallback((fn: (s: State) => State) => {
-    setState((prev) => {
-      if (!prev) return prev;
-      const next = fn(prev);
-      if (!save(next)) {
-        // Browser storage full (big attachments). Keep the text, drop the newest files.
-        alertOnce();
-      }
-      return next;
-    });
-  }, [save]);
+  const update = useCallback((fn: (s: State) => State) => setState((prev) => (prev ? fn(prev) : prev)), []);
 
   const value = useMemo<Ctx | null>(() => {
     if (!state) return null;
@@ -151,20 +156,13 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
         if (r.createdById !== byId) tell([r.createdById], `Your request ${id} is now: ${REQUEST_STATUS[status].label}`, id);
       },
       reset: () => {
-        try { localStorage.removeItem(KEY); } catch {}
+        resetStoreState("requests", KEY, remoteMode).catch(() => {});
         setState(seed(new Date()));
       },
     };
-  }, [state, update, office]);
+  }, [state, remoteMode, update, office]);
 
   return <RequestsContext.Provider value={value}>{children}</RequestsContext.Provider>;
-}
-
-let warned = false;
-function alertOnce() {
-  if (warned) return;
-  warned = true;
-  console.warn("Browser storage is full: attachments are too big for sample mode.");
 }
 
 export function useRequests() {
