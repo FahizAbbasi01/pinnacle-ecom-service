@@ -49,6 +49,8 @@ type Ctx = State & {
   leaveUsed: (id: string, type: Exclude<LeaveType, "Short Leave">, year: number) => number;
   saveEmployee: (p: EmployeeProfile) => void;
   addEmployee: (p: Omit<EmployeeProfile, "id">) => string;
+  /** Add many at once (CSV import). Returns the new ids in the same order. */
+  importEmployees: (list: Omit<EmployeeProfile, "id">[]) => string[];
   deleteEmployee: (id: string) => void;
   addDocument: (id: string, doc: Omit<EmployeeDocument, "id">) => void;
   removeDocument: (id: string, docId: string) => void;
@@ -188,6 +190,12 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
         const id = `E${String(max + 1).padStart(2, "0")}`;
         update((st) => ({ ...st, employees: [...st.employees, { ...p, id }] }));
         return id;
+      },
+      importEmployees: (list) => {
+        let max = Math.max(0, ...s.employees.map((e) => Number(e.id.slice(1)) || 0));
+        const added = list.map((p) => ({ ...p, id: `E${String(++max).padStart(2, "0")}` }));
+        update((st) => ({ ...st, employees: [...st.employees, ...added] }));
+        return added.map((e) => e.id);
       },
       deleteEmployee: (id) => update((st) => ({
         ...st,

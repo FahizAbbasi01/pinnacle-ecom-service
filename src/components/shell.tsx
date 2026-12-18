@@ -214,7 +214,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </div>
   );
 
-  const resetLink = (!r.remoteMode || r.isOwner) ? (
+  // Sample mode only: on the live portal (database connected) the Reset link is removed.
+  const resetLink = !r.remoteMode ? (
     <button
       onClick={() => {
         const msg = r.remoteMode

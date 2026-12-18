@@ -48,6 +48,11 @@ export const MODULE_TONE: Record<string, Tone> = {
   "hrm/letters": "sky",
   "settings/roles": "slate",
   "settings/policy": "slate",
+  reports: "violet",
+  help: "sky",
+  "settings/audit": "slate",
+  "settings/backups": "emerald",
+  "settings/import": "amber",
 };
 
 /** One simple sentence per page: what it is for. A role-specific line wins over the general one. */
@@ -69,6 +74,22 @@ export const MODULE_HELP: Record<string, { all?: string } & Partial<Record<Role,
     all: "Announcements from the management. New notices also appear in your bell.",
     superadmin: "Post announcements for all staff. Pin important ones to the top.",
     admin: "Post announcements for all staff. Pin important ones to the top.",
+  },
+  reports: {
+    all: "Month-by-month numbers: attendance, leads, tickets, billing, payroll and expenses. Pick a month, then download CSV or print.",
+    employee: "Your own numbers for the month – attendance, leads and tickets.",
+  },
+  help: {
+    all: "Short how-to guides for the things you do every day. Ask your supervisor if something is not clear.",
+  },
+  "settings/audit": {
+    all: "Who did what, and when. Money and settings changes keep the old and the new value. Nothing here can be edited or deleted.",
+  },
+  "settings/backups": {
+    all: "A full copy of the portal is saved every night at 2 AM to a separate cloud. Daily copies are kept 90 days and monthly copies 7 years.",
+  },
+  "settings/import": {
+    all: "Add many employees or clients at once from a CSV file. Download the template, fill it in Excel, then upload it.",
   },
   "settings/billing": {
     all: "Company details, bank accounts, tax, terms & conditions, discount limits and who approves cancellations and instalments. These appear on every quotation and invoice.",

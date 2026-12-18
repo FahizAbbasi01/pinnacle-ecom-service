@@ -200,6 +200,16 @@ payroll is published; cash repayment; write-off by Super Admin.
 the old salary); termination makes the employee In-Active and can suspend the login. Promotion and termination
 need the Super Admin.
 
+## Phase 7 – Reports, backups & launch
+
+- **Reports** (`/reports`): pick a month – Attendance, Sales & leads, Support tickets, Billing, Payroll and Expenses, with CSV and print. Supervisors see their department, staff see their own numbers, salary figures only for people allowed to see salaries.
+- **Audit Log** (`/settings/audit`, Super Admin): every save, sign-in and failed sign-in. Billing, payroll, expenses, settings and access changes keep the **old and new value** of each record. The table is append-only (database trigger).
+- **Backups** (`/settings/backups`, Super Admin): nightly at 2:00 AM PKT (`/api/cron/backup`) to Cloudflare R2 – daily copies 90 days, monthly copies 7 years, uploaded files copied once. Back up now, download any copy, bell alert on failure.
+- **Reset is off on the live portal** – the Reset link is hidden and the API refuses to wipe data unless `ALLOW_SAMPLE_RESET=true` (test copies only). Cron jobs refuse to run without `CRON_SECRET`.
+- **Import Data** (`/settings/import`): employees and clients from CSV, with templates and a row-by-row error list.
+- **Help & Training** (`/help`): short guides, each shown only to people who use that page.
+- **Go-live checklist**: [docs/GO-LIVE.md](docs/GO-LIVE.md).
+
 ## Project structure
 
 ```

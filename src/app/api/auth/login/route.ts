@@ -23,6 +23,7 @@ export async function POST(req: Request) {
     }
     const check = verifyPassword(password, acc.password);
     if (!check.ok) {
+      await appendAudit(acc.employeeId, "auth", "login_failed", `Wrong password for ${acc.userId}`, { ip: req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? null });
       return NextResponse.json({ error: "Wrong User ID or password." }, { status: 401 });
     }
     if (acc.suspended) {
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
       await writeStore("access", access, acc.employeeId);
     }
 
-    await appendAudit(acc.employeeId, "auth", "login", `${acc.userId} signed in`);
+    await appendAudit(acc.employeeId, "auth", "login", `${acc.userId} signed in`, { ip: req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? null });
 
     const token = signSessionToken(acc.employeeId);
     const res = NextResponse.json({

@@ -4,6 +4,7 @@ import {
   FileText, Tags, HandCoins, BadgePercent, IdCard, CalendarCheck, Wallet,
   ListTodo, FolderKanban, Boxes, Receipt, CheckCheck, HeartHandshake,
   FileSignature, Settings, ShieldCheck, Send, Megaphone, Landmark,
+  BarChart3, History, DatabaseBackup, Upload, LifeBuoy,
 } from "lucide-react";
 
 export type Role = "superadmin" | "admin" | "employee";
@@ -60,6 +61,20 @@ export const NAV: NavGroup[] = [
     title: "Overview",
     items: [
       { slug: "dashboard", icon: LayoutDashboard, labels: all("Dashboard"), phase: 1, summary: {} },
+      {
+        slug: "reports", icon: BarChart3, phase: 7,
+        labels: { superadmin: "Reports", admin: "Reports", employee: "Team Reports" },
+        summary: {
+          superadmin: "Monthly reports for attendance, sales, support, billing, payroll and expenses.",
+          admin: "Monthly reports for attendance, sales, support and billing.",
+          employee: "Reports for your team.",
+        },
+      },
+      {
+        slug: "help", icon: LifeBuoy, phase: 7,
+        labels: { superadmin: "Help & Training", admin: "Help & Training", employee: "Help & Training" },
+        summary: { superadmin: "How to use the portal.", admin: "How to use the portal.", employee: "How to use the portal." },
+      },
       {
         slug: "notices", icon: Megaphone, phase: 4,
         labels: { superadmin: "Notice Board", admin: "Notice Board", employee: "Notice Board" },
@@ -287,6 +302,21 @@ export const NAV: NavGroup[] = [
         labels: { superadmin: "Billing Settings", admin: "Billing Settings" },
         summary: { superadmin: "Company details, bank accounts, tax, terms & conditions, discount limits and approvals." },
       },
+      {
+        slug: "settings/audit", icon: History, phase: 7,
+        labels: { superadmin: "Audit Log" },
+        summary: { superadmin: "Who signed in, and who changed what and when." },
+      },
+      {
+        slug: "settings/backups", icon: DatabaseBackup, phase: 7,
+        labels: { superadmin: "Backups" },
+        summary: { superadmin: "Nightly backups, download a backup, and data retention." },
+      },
+      {
+        slug: "settings/import", icon: Upload, phase: 7,
+        labels: { superadmin: "Import Data" },
+        summary: { superadmin: "Load real employees and clients from Excel (CSV)." },
+      },
     ],
   },
 ];
@@ -325,4 +355,5 @@ export const PHASE_NAMES: Record<number, string> = {
   4: "Billing",
   5: "Payroll & HR operations",
   6: "Operations",
+  7: "Reports, backups & launch",
 };

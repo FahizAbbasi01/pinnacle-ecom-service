@@ -51,15 +51,16 @@ export async function deleteStore(key: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function appendAudit(actorId: string | null, area: string, action: string, detail?: string): Promise<void> {
+export type AuditExtra = { recordId?: string; old?: unknown; new?: unknown; ip?: string | null };
+
+export async function appendAudit(actorId: string | null, area: string, action: string, detail?: string, extra?: AuditExtra): Promise<void> {
   try {
     const sb = getSupabaseAdmin();
-    await sb.from("portal_audit_logs").insert({
-      actor_id: actorId,
-      area,
-      action,
-      detail: detail ?? null,
-    });
+    const base = { actor_id: actorId, area, action, detail: detail ?? null };
+    const full = extra ? { ...base, record_id: extra.recordId ?? null, old_values: extra.old ?? null, new_values: extra.new ?? null, ip_address: extra.ip ?? null } : base;
+    const { error } = await sb.from("portal_audit_logs").insert(full);
+    // Older databases without the new columns: keep at least the basic entry.
+    if (error && extra) await sb.from("portal_audit_logs").insert({ ...base, detail: `${detail ?? ""} [${extra.recordId ?? ""}]` });
   } catch {
     // Non-blocking audit insert
   }

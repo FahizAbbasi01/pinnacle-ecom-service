@@ -30,6 +30,7 @@ export const SCOPES: { value: Scope; label: string }[] = [
 export const PERM_MODULES: { slug: string; label: string; group: string; scoped: boolean }[] = [
   { slug: "requests", label: "Requests & Approvals", group: "Office", scoped: true },
   { slug: "notices", label: "Notice Board", group: "Office", scoped: false },
+  { slug: "reports", label: "Reports", group: "Office", scoped: true },
   { slug: "crm/clients", label: "Client Profiles", group: "CRM", scoped: true },
   { slug: "crm/leads", label: "Leads", group: "CRM", scoped: true },
   { slug: "crm/complaints", label: "Complaints & Queries", group: "CRM", scoped: true },
@@ -53,6 +54,9 @@ export const PERM_MODULES: { slug: string; label: string; group: string; scoped:
   { slug: "settings/policy", label: "Office Policy", group: "System", scoped: false },
   { slug: "settings/roles", label: "Roles & Permissions", group: "System", scoped: false },
   { slug: "settings/billing", label: "Billing Settings", group: "System", scoped: false },
+  { slug: "settings/audit", label: "Audit Log", group: "System", scoped: false },
+  { slug: "settings/backups", label: "Backups", group: "System", scoped: false },
+  { slug: "settings/import", label: "Import Data", group: "System", scoped: false },
 ];
 
 export interface Profile {
@@ -102,7 +106,7 @@ export function defaultProfiles(): Profile[] {
       description: "Executive manager. Runs CRM and HR day to day, creates and corrects salaries.",
       perms: {
         ...all(3),
-        "requests": P(2, "all"), "hrm/payroll": P(3), "hrm/dues": P(1), "settings/policy": NONE, "settings/roles": NONE, "settings/billing": P(1),
+        "requests": P(2, "all"), "hrm/payroll": P(3), "hrm/dues": P(1), "settings/policy": NONE, "settings/roles": NONE, "settings/billing": P(1), "settings/audit": NONE, "settings/backups": NONE, "settings/import": NONE, "reports": P(1),
       },
     },
     {
@@ -110,7 +114,7 @@ export function defaultProfiles(): Profile[] {
       description: "Payroll, salary slips, billing and recoveries.",
       perms: {
         "crm/clients": P(1), "crm/complaints": P(2, "own"), "crm/calls-chats": P(1), "crm/invoices": P(3), "crm/services": P(1), "crm/recoveries": P(3), "crm/vouchers": P(2),
-        "crm/visitors": P(1, "own"), "hrm/employees": P(1), "hrm/attendance": P(1), "hrm/payroll": P(3),
+        "crm/visitors": P(1, "own"), "hrm/employees": P(1), "hrm/attendance": P(1), "hrm/payroll": P(3), "reports": P(1),
         "hrm/expenses": P(3), "hrm/dues": P(3), "hrm/benefits": P(2), "hrm/tasks": P(2, "own"), "hrm/projects": P(1, "own"),
       },
     },
@@ -119,7 +123,7 @@ export function defaultProfiles(): Profile[] {
       description: "Department head. Sees and approves for their own team.",
       perms: {
         "crm/clients": P(2), "crm/leads": P(3, "dept"), "crm/complaints": P(3, "dept"), "crm/visitors": P(1, "own"),
-        "crm/calls-chats": P(2, "all"), "crm/services": P(1), "crm/invoices": P(2, "dept"), "crm/recoveries": P(1, "dept"), "crm/vouchers": P(2, "dept"),
+        "crm/calls-chats": P(2, "all"), "crm/services": P(1), "crm/invoices": P(2, "dept"), "crm/recoveries": P(1, "dept"), "crm/vouchers": P(2, "dept"), "reports": P(1, "dept"),
         "hrm/employees": P(1, "dept"), "hrm/attendance": P(2, "dept"), "hrm/tasks": P(3, "dept"),
         "hrm/projects": P(2, "dept"), "hrm/expenses": P(2, "own"), "hrm/approvals": P(2, "dept"),
       },
@@ -176,7 +180,7 @@ export function defaultProfiles(): Profile[] {
  * changes the owner made. v2: every department except General Staff can raise
  * and pass on tickets.
  */
-export const ACCESS_VERSION = 6;
+export const ACCESS_VERSION = 7;
 export function migrateAccess<T extends { profiles: Profile[]; version?: number }>(s: T): T {
   const v = s.version ?? 1;
   if (v >= ACCESS_VERSION) return s;
@@ -184,6 +188,15 @@ export function migrateAccess<T extends { profiles: Profile[]; version?: number 
   const profiles = s.profiles.map((p0) => {
     let p = p0;
     // v4: every department sees the whole call & chat history.
+    // v7: Reports – Admin all, supervisors their department, Accounts all (finance).
+    if (v < 7) {
+      const cur = p.perms["reports"];
+      if (!cur || cur.level < 1) {
+        if (p.id === "admin" || p.id === "accounts") p = { ...p, perms: { ...p.perms, reports: { level: 1, scope: "all" } } };
+        if (p.id === "supervisor") p = { ...p, perms: { ...p.perms, reports: { level: 1, scope: "dept" } } };
+      }
+      if (p.id === "admin") p = { ...p, perms: { ...p.perms, "settings/audit": { level: 0, scope: "all" }, "settings/backups": { level: 0, scope: "all" }, "settings/import": { level: 0, scope: "all" } } };
+    }
     // v6: Payroll update – Admin creates, edits and sees salaries.
     if (v < 6 && p.id === "admin") p = { ...p, salary: true, perms: { ...p.perms, "hrm/payroll": { level: 3, scope: "all" } } };
     // v5: Billing – sales and supervisors make quotations/invoices and vouchers; billing settings.
@@ -239,7 +252,7 @@ export function effectivePerm(profile: Profile | undefined, account: Account | u
   if (profile?.id === "superadmin") return { level: 3, scope: "all" };
   const p = account?.overrides[slug] ?? profile?.perms[slug] ?? NONE;
   // Everyone reads the notice board and sees their own slips, dues, benefits and letters.
-  if (["notices", "hrm/payroll", "hrm/dues", "hrm/benefits", "hrm/letters"].includes(slug) && p.level < 1) return { level: 1, scope: "own" };
+  if (["notices", "help", "reports", "hrm/payroll", "hrm/dues", "hrm/benefits", "hrm/letters"].includes(slug) && p.level < 1) return { level: 1, scope: "own" };
   // Everyone can send requests and take part in the ones they are in.
   if (slug === "requests" && p.level < 2) return { level: 2, scope: p.level >= 1 ? p.scope : "own" };
   if (slug === "hrm/employees" && p.level < 1) return { level: 1, scope: "own" };

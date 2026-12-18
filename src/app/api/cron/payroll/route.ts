@@ -9,6 +9,9 @@ type OfficeState = { policy: Policy; notifications: Notification[]; seq: number;
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
+  if (!secret && process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "Set CRON_SECRET in Vercel." }, { status: 503 });
+  }
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
