@@ -93,7 +93,7 @@ type Ctx = State & {
 const CRMContext = createContext<Ctx | null>(null);
 
 export function CRMProvider({ children }: { children: React.ReactNode }) {
-  const { now, ready, remoteMode, sessionId } = useRole();
+  const { now, ready, remoteMode, emptyStart, sessionId } = useRole();
   const office = useOffice();
   const [state, setState] = useState<State | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -110,7 +110,7 @@ export function CRMProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const loaded = await loadStoreState<State>("crm", KEY, remoteMode);
       if (!active) return;
-      setState(loaded ?? fresh(now));
+      setState(loaded ?? (remoteMode && emptyStart ? { ...fresh(now), clients: [], leads: [], followUps: [], tickets: [], visitors: [], calls: [], chats: [], extensions: {}, autoAssign: { enabled: false, agentIds: [], nextIndex: 0 }, seq: 1 } : fresh(now)));
       setHydrated(true);
     })();
     return () => { active = false; };

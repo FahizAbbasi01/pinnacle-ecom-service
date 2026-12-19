@@ -22,6 +22,8 @@ type AccessState = { profiles: Profile[]; accounts: Record<string, Account>; log
 type Ctx = {
   ready: boolean;
   remoteMode: boolean;
+  /** Live portal starts with no sample data (only the Super Admin). */
+  emptyStart: boolean;
   now: Date | null;
   /** Signed-in employee (null = signed out). */
   sessionId: string | null;
@@ -63,6 +65,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   const [now, setNow] = useState<Date | null>(null);
   const [ready, setReady] = useState(false);
   const [remoteMode, setRemoteMode] = useState(false);
+  const [emptyStart, setEmptyStart] = useState(false);
   const [state, setState] = useState<AccessState | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [viewingAs, setViewingAs] = useState<string | null>(null);
@@ -77,10 +80,11 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       try {
         const res = await fetch("/api/auth/me", { cache: "no-store" });
         if (res.ok) {
-          const data = (await res.json()) as { remote?: boolean; sessionId?: string | null; access?: AccessState | null };
+          const data = (await res.json()) as { remote?: boolean; emptyStart?: boolean; sessionId?: string | null; access?: AccessState | null };
           if (data.remote) {
             if (!active) return;
             setRemoteMode(true);
+            setEmptyStart(data.emptyStart !== false);
             setSessionId(data.sessionId ?? null);
             setState(data.access ? migrateAccess(data.access) : { profiles: [], accounts: {}, log: [], version: ACCESS_VERSION });
             setReady(true);
@@ -135,6 +139,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     return {
       ready: ready && !!state && !!now,
       remoteMode,
+      emptyStart,
       now,
       sessionId: signedIn,
       me,
@@ -253,7 +258,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         setState(fresh());
       },
     };
-  }, [ready, remoteMode, state, now, sessionId, viewingAs, update]);
+  }, [ready, remoteMode, emptyStart, state, now, sessionId, viewingAs, update]);
 
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }

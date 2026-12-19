@@ -32,6 +32,10 @@ export async function GET(req: Request) {
     if (!payroll) {
       return NextResponse.json({ ok: true, skipped: "Payroll not initialized" });
     }
+    const hrState = await readStore<{ employees?: { filingStatus?: string }[] }>("hr");
+    if ((hrState?.employees ?? []).filter((e) => e.filingStatus === "Active").length < 2) {
+      return NextResponse.json({ ok: true, skipped: "No staff to pay yet" });
+    }
     if (payroll.runs.some((r) => r.month === month)) {
       return NextResponse.json({ ok: true, skipped: "Already generated", month });
     }

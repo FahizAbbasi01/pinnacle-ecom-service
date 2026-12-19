@@ -157,7 +157,7 @@ type Ctx = {
 const BillingContext = createContext<Ctx | null>(null);
 
 export function BillingProvider({ children }: { children: React.ReactNode }) {
-  const { now, ready, remoteMode, sessionId } = useRole();
+  const { now, ready, remoteMode, emptyStart, sessionId } = useRole();
   const office = useOffice();
   const [state, setState] = useState<State | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -174,7 +174,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const s = await loadStoreState<State>("billing", KEY, remoteMode);
       if (!active) return;
-      setState(s ?? seed(now));
+      setState(s ?? (remoteMode && emptyStart ? { ...seed(now), docs: [], vouchers: [], notices: [], seq: { QT: 1, INV: 1, RCPT: 1, NT: 1 } } : seed(now)));
       setHydrated(true);
     })();
     return () => { active = false; };

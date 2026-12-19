@@ -154,6 +154,7 @@ export async function ensureAccessState(): Promise<AccessState> {
     if (d.changed) await writeStore("access", d.state, "system");
     return d.state;
   }
+  if (process.env.SAMPLE_START !== "true") return bootstrapAccess();
   const hashed = hashPassword(DEMO_PASSWORD);
   const accounts = Object.fromEntries(
     Object.entries(defaultAccounts()).map(([id, acc]) => [id, { ...acc, password: hashed }]),
@@ -165,6 +166,35 @@ export async function ensureAccessState(): Promise<AccessState> {
     version: ACCESS_VERSION,
   };
   await writeStore("access", fresh, "system");
+  return fresh;
+}
+
+/**
+ * A brand-new live portal: no sample people and no default passwords. Only one Super Admin exists,
+ * signing in with the official email (SUPER_ADMIN_EMAIL). Nobody knows the starting password –
+ * the Super Admin sets one with "reset by email", which only the inbox owner can open.
+ */
+async function bootstrapAccess(): Promise<AccessState> {
+  const email = (process.env.SUPER_ADMIN_EMAIL ?? "").trim().toLowerCase() || undefined;
+  const acc: Account = {
+    employeeId: "E01", userId: "PES-001", email, password: hashPassword(crypto.randomBytes(24).toString("hex")),
+    profileId: "superadmin", overrides: {}, suspended: false,
+  };
+  const fresh: AccessState = { profiles: defaultProfiles(), accounts: { E01: acc }, log: [], version: ACCESS_VERSION };
+  await writeStore("access", fresh, "system");
+  // The Super Admin's own employee card, to be filled in by them.
+  if (!(await readStore("hr"))) {
+    const today = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
+    await writeStore("hr", {
+      seededThrough: today,
+      employees: [{
+        id: "E01", name: "Super Admin", department: "Operations", designation: "Super Admin", fatherName: "", cnic: "", dob: "", phone: "", whatsapp: "",
+        email: email ?? "", lastEducation: "", presentAddress: "", permanentAddress: "", city: "", emergencyContact: "", joiningDate: today, documents: [],
+        filingStatus: "Active", employmentType: "Full time", bankName: "", accountNo: "", bankCity: "", iban: "", basicSalary: 0, salaryLocked: false,
+      }],
+      punches: [], leaves: [], corrections: [], profileChanges: [], holidays: [],
+    }, "system");
+  }
   return fresh;
 }
 

@@ -69,7 +69,7 @@ type Ctx = {
 const RequestsContext = createContext<Ctx | null>(null);
 
 export function RequestsProvider({ children }: { children: React.ReactNode }) {
-  const { now, ready, remoteMode, sessionId } = useRole();
+  const { now, ready, remoteMode, emptyStart, sessionId } = useRole();
   const office = useOffice();
   const [state, setState] = useState<State | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -86,7 +86,7 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const loaded = await loadStoreState<State>("requests", KEY, remoteMode);
       if (!active) return;
-      setState(loaded ?? seed(now));
+      setState(loaded ?? (remoteMode && emptyStart ? { requests: [], seq: 1 } : seed(now)));
       setHydrated(true);
     })();
     return () => { active = false; };

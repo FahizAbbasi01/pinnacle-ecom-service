@@ -6,7 +6,7 @@ import { useRole } from "./role-context";
 import { DEMO_PASSWORD } from "@/lib/access";
 
 export function LoginPage() {
-  const { login, remoteMode } = useRole();
+  const { login, remoteMode, emptyStart } = useRole();
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -108,7 +108,7 @@ export function LoginPage() {
 
           <p className="mt-4 text-center text-xs text-navy-700/60">
             Forgot your password? Ask the Super Admin to reset it.
-            {remoteMode && <><br /><button type="button" onClick={() => { setForgot(true); setError(""); }} className="mt-1 font-semibold text-brand-700 hover:underline">Super Admin: reset by email</button></>}
+            {remoteMode && <><br /><button type="button" onClick={() => { setForgot(true); setError(""); }} className="mt-1 font-semibold text-brand-700 hover:underline">Super Admin: reset by email</button>{emptyStart && <><br /><span className="text-navy-700/50">First time? The Super Admin clicks this to set a password.</span></>}</>}
           </p>
 
           {!remoteMode && (

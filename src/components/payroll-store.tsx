@@ -115,7 +115,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const s = await loadStoreState<State>("payroll", KEY, role.remoteMode);
       if (!active) return;
-      setState(s ?? seed(role.now!));
+      setState(s ?? (role.remoteMode && role.emptyStart ? { ...seed(role.now!), runs: [], items: [], rules: [], dues: [], benefits: [], letters: [], seq: { LT: 1 } } : seed(role.now!)));
       setHydrated(true);
     })();
     return () => { active = false; };
@@ -128,13 +128,15 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
     if (role.remoteMode && !role.sessionId) return;
     // Live portal: the server's monthly job makes the run; a browser only helps if the person runs payroll.
     if (role.remoteMode && !(role.seesSalary && role.can("hrm/payroll", 2))) return;
+    // A brand-new live portal has no staff yet, so there is nothing to pay.
+    if (role.remoteMode && role.emptyStart && (hr?.employees.filter((e) => e.filingStatus === "Active").length ?? 0) < 2) return;
     const today = ymd(role.now);
     if (Number(today.slice(8, 10)) < office.policy.payrollDay) return;
     const month = prevMonth(today.slice(0, 7));
     if (state.runs.some((r) => r.month === month)) return;
     setState((st) => (st && !st.runs.some((r) => r.month === month) ? { ...st, runs: [...st.runs, { month, auto: true, createdBy: "system", createdAt: dt(role.now!), emp: {} }] } : st));
     office.notify({ to: "role:superadmin", text: `Salaries for ${monthLabel(month)} were generated automatically and are waiting for your approval.`, href: `/hrm/payroll?m=${month}`, kind: "payroll" });
-  }, [hydrated, state, role.now, role.remoteMode, role.sessionId, office]);
+  }, [hydrated, state, role.now, role.remoteMode, role.emptyStart, role.sessionId, office, hr]);
 
   useEffect(() => {
     if (!hydrated || !state || !role.ready) return;

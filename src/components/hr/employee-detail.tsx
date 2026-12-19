@@ -50,7 +50,8 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
     return <Card><div className="py-10 text-center text-sm text-slate-500">Employee not found. <Link href="/hrm/employees" className="text-brand-600">Back to list</Link></div></Card>;
   }
 
-  const canEdit = can("hrm/employees", 2) && inScope("hrm/employees", [e.id]) && !self;
+  // The Super Admin can also fill in their own card; everyone else asks for a change.
+  const canEdit = can("hrm/employees", 2) && inScope("hrm/employees", [e.id]) && (!self || isOwner);
   const isFull = can("hrm/employees", 3);
   const showMoney = seesSalary || e.id === me;
   const account = accounts[e.id];
@@ -96,7 +97,7 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
         <div className="flex gap-2">
           {self && <Button variant="secondary" onClick={() => setChangeOpen(true)}><Send size={14} /> Request a change</Button>}
           {canEdit && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil size={14} /> Edit</Button>}
-          {isFull && isOwner && <Button variant="secondary" className="!text-rose-600" onClick={() => setConfirmDelete(true)}><Trash2 size={14} /> Delete</Button>}
+          {isFull && isOwner && !self && accounts[e.id]?.profileId !== "superadmin" && <Button variant="secondary" className="!text-rose-600" onClick={() => setConfirmDelete(true)}><Trash2 size={14} /> Delete</Button>}
         </div>
       </div>
 
@@ -105,7 +106,7 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
           <dl>
             <Row label="Father name" value={e.fatherName} />
             <Row label="CNIC #" value={e.cnic} />
-            <Row label="Date of birth" value={`${fmtDate(e.dob)} (${age(e.dob, now)} years)`} />
+            <Row label="Date of birth" value={e.dob ? `${fmtDate(e.dob)} (${age(e.dob, now)} years)` : "—"} />
             <Row label="Contact #" value={e.phone} />
             <Row label="WhatsApp #" value={e.whatsapp} />
             <Row label="Email" value={e.email} />

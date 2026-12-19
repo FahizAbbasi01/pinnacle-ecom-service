@@ -8,9 +8,10 @@ export async function GET() {
   }
   try {
     const s = await getSessionAccount();
-    if (!s) return NextResponse.json({ remote: true, sessionId: null, access: null });
+    if (!s) return NextResponse.json({ remote: true, emptyStart: process.env.SAMPLE_START !== "true", sessionId: null, access: null });
     return NextResponse.json({
       remote: true,
+      emptyStart: process.env.SAMPLE_START !== "true",
       sessionId: s.account.employeeId,
       access: sanitizeAccessState(s.access),
     });

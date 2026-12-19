@@ -82,7 +82,7 @@ type Ctx = State & {
 const OfficeContext = createContext<Ctx | null>(null);
 
 export function OfficeProvider({ children }: { children: React.ReactNode }) {
-  const { now, sessionId, ready, remoteMode } = useRole();
+  const { now, sessionId, ready, remoteMode, emptyStart } = useRole();
   const [state, setState] = useState<State | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -100,7 +100,7 @@ export function OfficeProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       // Payroll update: retention is now 15% of gross salary by default.
       if (s && !s.policy.retentionOfGross) s = { ...s, policy: { ...s.policy, retentionPercent: 15, retentionOfGross: true } };
-      const st = s ?? fresh(now);
+      const st = s ?? (remoteMode && emptyStart ? { ...fresh(now), services: [] } : fresh(now));
       applyPolicy(st.policy);
       setState(st);
       setHydrated(true);

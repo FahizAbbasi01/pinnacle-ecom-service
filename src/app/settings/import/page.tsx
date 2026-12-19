@@ -179,7 +179,7 @@ export default function ImportPage() {
           </div>
           <Result m={cliMsg} />
         </Card>
-        {r.remoteMode && <ClearSample />}
+        {r.remoteMode && !r.emptyStart && <ClearSample />}
       </div>
     </>
   );

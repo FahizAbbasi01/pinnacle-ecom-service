@@ -15,6 +15,7 @@ const emptyArrays = (o: Obj, keep: string[] = []): Obj =>
 
 export async function POST(req: Request) {
   if (!isSupabaseConfigured()) return NextResponse.json({ error: "Database is not connected." }, { status: 503 });
+  if (process.env.SAMPLE_START !== "true") return NextResponse.json({ error: "There is no sample data on this portal." }, { status: 400 });
   const s = await getSessionAccount();
   if (!s || !isSuperAdminAccount(s.access, s.account.employeeId)) return NextResponse.json({ error: "Only the Super Admin can do this." }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as { confirm?: string };

@@ -102,7 +102,7 @@ let counter = Date.now() % 100000;
 const uid = (p: string) => `${p}-${++counter}`;
 
 export function HRProvider({ children }: { children: React.ReactNode }) {
-  const { now, ready, remoteMode, sessionId, panelOf } = useRole();
+  const { now, ready, remoteMode, emptyStart, sessionId, panelOf } = useRole();
   const office = useOffice();
   const [state, setState] = useState<State | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -120,7 +120,7 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
       const loaded = await loadStoreState<State>("hr", KEY, remoteMode);
       if (!active) return;
       // Sample punches are only made up in sample mode – never on the live portal.
-      setState(loaded ? (remoteMode ? loaded : topUp(loaded, now)) : freshState(now));
+      setState(loaded ? (remoteMode ? loaded : topUp(loaded, now)) : remoteMode && emptyStart ? { ...freshState(now), employees: [], punches: [], leaves: [], corrections: [], profileChanges: [], holidays: [] } : freshState(now));
       setHydrated(true);
     })();
     return () => { active = false; };

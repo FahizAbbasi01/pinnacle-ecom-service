@@ -88,7 +88,7 @@ type Ctx = State & {
 const OpsContext = createContext<Ctx | null>(null);
 
 export function OpsProvider({ children }: { children: React.ReactNode }) {
-  const { now, ready, remoteMode, sessionId } = useRole();
+  const { now, ready, remoteMode, emptyStart, sessionId } = useRole();
   const office = useOffice();
   const [state, setState] = useState<State | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -105,7 +105,7 @@ export function OpsProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const s = await loadStoreState<State>("ops", KEY, remoteMode);
       if (!active) return;
-      setState(s ?? fresh(now));
+      setState(s ?? (remoteMode && emptyStart ? { ...fresh(now), tasks: [], projects: [], inventory: [], issues: [], inventoryLogs: [], expenses: [], seq: 1 } : fresh(now)));
       setHydrated(true);
     })();
     return () => { active = false; };
