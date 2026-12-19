@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { Download, Lock, Upload, Users, Contact } from "lucide-react";
 import { useRole } from "@/components/role-context";
 import { useHR } from "@/components/hr-store";
@@ -22,6 +23,39 @@ const TYPES = ["Full time", "Contract", "Internship", "Temporary"];
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 const phoneOk = (s: string) => /^03\d{2}-?\d{7}$/.test(s);
 const fixPhone = (s: string) => (/^03\d{9}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4)}` : s);
+
+
+function ClearSample() {
+  const [word, setWord] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true); setMsg("");
+    try {
+      const res = await fetch("/api/admin/clear-sample", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: word }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { setMsg(j.error || "Could not clear."); setBusy(false); return; }
+      setMsg("Done. Reloading…");
+      setTimeout(() => window.location.reload(), 800);
+    } catch { setMsg("Could not clear. Check the internet and try again."); setBusy(false); }
+  };
+  return (
+    <Card className="border-rose-200">
+      <div className="flex items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><Trash2 size={18} /></span>
+        <div className="text-sm text-slate-700">
+          <p className="font-semibold text-navy-900">Clear sample data</p>
+          <p>Removes the sample employees, clients, leads, tickets, invoices, payroll and requests. Keeps your Super Admin login, roles, office policy, price list and holidays. Do this <b>once</b>, before adding real data.</p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input value={word} onChange={(e) => setWord(e.target.value)} placeholder="Type CLEAR" data-testid="clear-word" className="h-9 w-36 rounded-lg border border-slate-300 px-3 text-sm" />
+        <Button onClick={run} disabled={word !== "CLEAR" || busy} data-testid="clear-btn"><Trash2 size={15} /> Clear sample data</Button>
+        {msg && <span className="text-xs text-slate-600" role="status">{msg}</span>}
+      </div>
+    </Card>
+  );
+}
 
 export default function ImportPage() {
   const r = useRole();
@@ -145,6 +179,7 @@ export default function ImportPage() {
           </div>
           <Result m={cliMsg} />
         </Card>
+        {r.remoteMode && <ClearSample />}
       </div>
     </>
   );
