@@ -80,6 +80,18 @@ export default function ApprovalsPage() {
       });
     }
   }
+  if (isSA) {
+    for (const c of hr.profileChanges.filter((x) => x.stage === "pending_sa" && x.field === "Salary Bank")) {
+      const [bn, ac, ib, ct] = c.newValue.split("|").map((x) => x.trim());
+      const old = hr.employee(c.employeeId);
+      todo.push({
+        key: `PC${c.id}`, kind: "Salary Bank", who: nameOf(c.employeeId), title: `${bn} · ${ac}`,
+        detail: `IBAN ${ib}${ct ? ` · ${ct}` : ""}. Now: ${old?.bankName ?? ""} ${old?.accountNo ?? ""}`, when: c.submittedAt, link: `/hrm/employees/${c.employeeId}`,
+        approve: () => { hr.decideProfileChange(c.id, "approve"); office?.notify({ to: c.employeeId, text: "Your new Salary Bank was approved.", href: "/hrm/employees", kind: "profile" }); },
+        reject: () => { hr.decideProfileChange(c.id, "reject"); office?.notify({ to: c.employeeId, text: "Your Salary Bank request was not approved.", href: "/hrm/employees", kind: "profile" }); },
+      });
+    }
+  }
   for (const e of ops.expenses) {
     if (e.stage === "approved" || e.stage === "rejected") continue;
     if (e.submittedById === me && !isSA) continue;

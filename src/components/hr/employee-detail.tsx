@@ -16,7 +16,7 @@ import { Avatar, StageBadge } from "./common";
 import { useActor } from "../crm/common";
 import { useOffice } from "../office-store";
 import { DocumentsEditor } from "./documents";
-import { EmployeeForm } from "./employee-form";
+import { BANKS, EmployeeForm } from "./employee-form";
 
 function Row({ label, value }: { label: string; value?: React.ReactNode }) {
   return (
@@ -27,7 +27,7 @@ function Row({ label, value }: { label: string; value?: React.ReactNode }) {
   );
 }
 
-const CHANGE_FIELDS: ProfileChangeRequest["field"][] = ["Contact #", "WhatsApp #", "Email", "Present Address", "Emergency Contact"];
+const CHANGE_FIELDS: ProfileChangeRequest["field"][] = ["Contact #", "WhatsApp #", "Email", "Present Address", "Emergency Contact", "Salary Bank"];
 
 export function EmployeeDetail({ id, self = false }: { id: string; self?: boolean }) {
   const { role, now, me, isOwner, accounts } = useRole();
@@ -39,6 +39,9 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [changeOpen, setChangeOpen] = useState(false);
   const [change, setChange] = useState<{ field: ProfileChangeRequest["field"]; value: string }>({ field: "Contact #", value: "" });
+  const [bank, setBank] = useState({ name: "Meezan Bank", account: "", iban: "", city: "" });
+  const ibanBad = !!bank.iban && !/^PK\d{2}[A-Z]{4}\d{16}$/.test(bank.iban);
+  const bankReady = !!bank.account.trim() && !!bank.iban && !ibanBad;
   const [saved, setSaved] = useState("");
 
   if (!hr || !now) return <Loading />;
@@ -216,10 +219,11 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
           onClose={() => setChangeOpen(false)}
           footer={<>
             <Button variant="secondary" onClick={() => setChangeOpen(false)}>Cancel</Button>
-            <Button disabled={!change.value.trim()} onClick={() => {
-              hr.requestProfileChange({ employeeId: e.id, field: change.field, newValue: change.value.trim() });
-              setChangeOpen(false); setChange({ field: "Contact #", value: "" });
-              setSaved("Change request sent to Admin");
+            <Button disabled={change.field === "Salary Bank" ? !bankReady : !change.value.trim()} onClick={() => {
+              const isBank = change.field === "Salary Bank";
+              hr.requestProfileChange({ employeeId: e.id, field: change.field, newValue: isBank ? [bank.name, bank.account.trim(), bank.iban, bank.city.trim()].join(" | ") : change.value.trim() });
+              setChangeOpen(false); setChange({ field: "Contact #", value: "" }); setBank({ name: "Meezan Bank", account: "", iban: "", city: "" });
+              setSaved(isBank ? "Salary Bank request sent to the Super Admin" : "Change request sent to Admin");
             }}>Send request</Button>
           </>}
         >
@@ -227,7 +231,19 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
             <Field label="What do you want to change?">
               <Select value={change.field} onChange={(ev) => setChange({ ...change, field: ev.target.value as ProfileChangeRequest["field"] })} options={CHANGE_FIELDS} />
             </Field>
-            <Field label="New value"><Input value={change.value} onChange={(ev) => setChange({ ...change, value: ev.target.value })} /></Field>
+            {change.field === "Salary Bank" ? (
+              <>
+                <Field label="Bank name"><Select value={bank.name} onChange={(ev) => setBank({ ...bank, name: ev.target.value })} options={BANKS} /></Field>
+                <Field label="Account no"><Input value={bank.account} onChange={(ev) => setBank({ ...bank, account: ev.target.value })} /></Field>
+                <Field label="IBAN #" error={ibanBad ? "IBAN is 24 characters, e.g. PK36SONE0001234567890123" : undefined}>
+                  <Input value={bank.iban} invalid={ibanBad} placeholder="PK36SONE0001234567890123" onChange={(ev) => setBank({ ...bank, iban: ev.target.value.toUpperCase().replace(/\s/g, "") })} />
+                </Field>
+                <Field label="Bank city"><Input value={bank.city} onChange={(ev) => setBank({ ...bank, city: ev.target.value })} /></Field>
+                <p className="text-xs text-slate-500">Only the Super Admin can approve a new Salary Bank. Until then salary goes to your current bank.</p>
+              </>
+            ) : (
+              <Field label="New value"><Input value={change.value} onChange={(ev) => setChange({ ...change, value: ev.target.value })} /></Field>
+            )}
             <p className="text-xs text-slate-500">Admin reviews the request. Your profile updates once it is approved. Requested by {hr.nameOf(me)}.</p>
           </div>
         </Modal>

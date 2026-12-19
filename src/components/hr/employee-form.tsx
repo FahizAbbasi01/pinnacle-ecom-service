@@ -18,7 +18,7 @@ export type Draft = Omit<EmployeeProfile, "id"> & { id?: string };
 const DEPARTMENTS: Employee["department"][] = ["Sales", "Support", "Operations", "Accounts", "HR", "Reception"];
 const TYPES: EmploymentType[] = ["Full time", "Contract", "Internship", "Temporary"];
 const STATUSES: FilingStatus[] = ["Active", "In-Active"];
-const BANKS = ["Meezan Bank", "HBL", "UBL", "Bank Alfalah", "MCB Bank", "Allied Bank", "Bank Al Habib", "Faysal Bank", "Askari Bank", "Soneri Bank", "Standard Chartered", "Other"];
+export const BANKS = ["Meezan Bank", "HBL", "UBL", "Bank Alfalah", "MCB Bank", "Allied Bank", "Bank Al Habib", "Faysal Bank", "Askari Bank", "Soneri Bank", "Standard Chartered", "Other"];
 
 export function emptyDraft(today: string): Draft {
   return {

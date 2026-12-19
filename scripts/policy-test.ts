@@ -125,5 +125,22 @@ const baseC = structuredClone(crm); const incC = structuredClone(crm); incC.tick
 const m2 = merge3(baseC, incC, b1) as any;
 check("different fields of one record both kept", m2.value.tickets[0].priority === "high" && m2.value.tickets[0].status === "resolved" && t0.id === m2.value.tickets[0].id);
 
+// ── Salary Bank requests ──
+const SB = { id: "PC-T1", employeeId: "E07", field: "Salary Bank", newValue: "Soneri Bank | 0101 | PK36SONE0001234567890123 | Lahore", submittedAt: today, stage: "pending_sa" };
+r = save("hr", hr, "E07", (d) => { d.profileChanges.unshift(structuredClone(SB)); });
+check("employee can send own Salary Bank request: " + r.err, !r.err);
+const hrWithSB = structuredClone(hr); hrWithSB.profileChanges = [structuredClone(SB), ...hr.profileChanges];
+r = save("hr", hrWithSB, "E07", (d) => { d.profileChanges.find((x: any) => x.id === "PC-T1").stage = "approved"; d.employees.find((e: any) => e.id === "E07").iban = "PK00FAKE0000000000000000"; });
+check("employee can't approve own Salary Bank / change bank", !!r.err);
+r = save("hr", hr, "E05", (d) => { d.profileChanges.unshift({ ...structuredClone(SB), id: "PC-T2", employeeId: "E07" }); });
+check("can't send a Salary Bank request for someone else", !!r.err);
+const hrId = Object.keys(accounts).find((id) => accounts[id].profileId === "hr")!;
+r = save("hr", hrWithSB, hrId, (d) => { const x = d.profileChanges.find((y: any) => y.id === "PC-T1"); if (x) x.stage = "approved"; });
+check("HR can't approve a Salary Bank request", !!r.err);
+const sbSeenBySales2 = (redact("hr", hrWithSB, V("E05")) as any).profileChanges.find((x: any) => x.id === "PC-T1");
+check("other staff don't see the requested bank numbers", !sbSeenBySales2 || sbSeenBySales2.newValue === "");
+r = save("hr", hrWithSB, "E01", (d) => { const x = d.profileChanges.find((y: any) => y.id === "PC-T1"); x.stage = "approved"; const e = d.employees.find((z: any) => z.id === "E07"); e.bankName = "Soneri Bank"; e.iban = "PK36SONE0001234567890123"; });
+check("Super Admin can approve it: " + r.err, !r.err);
+
 console.log({ ok, bad });
 process.exit(bad ? 1 : 0);

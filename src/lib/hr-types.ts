@@ -110,7 +110,7 @@ export interface CorrectionRequest {
 export interface ProfileChangeRequest {
   id: string;
   employeeId: string;
-  field: "Contact #" | "WhatsApp #" | "Email" | "Present Address" | "Emergency Contact";
+  field: "Contact #" | "WhatsApp #" | "Email" | "Present Address" | "Emergency Contact" | "Salary Bank";
   newValue: string;
   submittedAt: string;
   stage: RequestStage;

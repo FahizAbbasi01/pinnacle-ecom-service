@@ -103,6 +103,8 @@ export function redact(store: string, data: unknown, v: Viewer): unknown {
   if (store === "hr") {
     if (Array.isArray(d.employees)) d.employees = (d.employees as Obj[]).map((e) => redactEmployee(v, e));
     if (Array.isArray(d.profileChanges) && lvl(v, "hrm/employees") < 2) d.profileChanges = (d.profileChanges as Obj[]).filter((x) => involves(x, v.id));
+    // A requested Salary Bank (account numbers) is seen only by its owner and people who see salaries.
+    if (Array.isArray(d.profileChanges) && !v.seesSalary) d.profileChanges = (d.profileChanges as Obj[]).map((x) => (x.field === "Salary Bank" && !involves(x, v.id) ? { ...x, newValue: "" } : x));
   }
   if (store === "payroll" && !v.seesSalary) {
     const mine = (x: Obj) => x.employeeId === v.id;
@@ -281,7 +283,9 @@ export function guard(store: string, changes: Change[], v: Viewer, opts: { today
         return "You can only check in or out for yourself, today";
       }
       if (key === "leaves" || key === "corrections" || key === "profileChanges") {
+        if (c.action === "create" && key === "profileChanges" && rec?.field === "Salary Bank" && rec?.employeeId !== v.id && !v.seesSalary) return "Only the employee can ask for a new Salary Bank";
         if (c.action === "create" && (rec?.employeeId === v.id || lvl(v, "hrm/attendance") >= 2 || lvl(v, "hrm/employees") >= 2)) continue;
+        if (c.action === "update" && key === "profileChanges" && (c.before as Obj | undefined)?.field === "Salary Bank") return "Only the Super Admin can approve a new Salary Bank";
         if (c.action === "update" && (mineNow || lvl(v, "hrm/attendance") >= 2 || lvl(v, "hrm/approvals") >= 1 || lvl(v, "hrm/employees") >= 2 || v.profile?.approve)) continue;
         return `Not allowed: ${label}`;
       }

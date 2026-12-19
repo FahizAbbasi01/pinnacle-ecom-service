@@ -280,12 +280,22 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
         else notify(targetFor(stage as ApprovalStep, employee(c.employeeId) ?? {}), `${nameOf(c.employeeId)}'s ${what} needs your approval.`, "/hrm/attendance?tab=corrections", "correction");
       },
       requestProfileChange: (r) => {
-        update((st) => ({ ...st, profileChanges: [{ ...r, id: uid("PC"), submittedAt: today, stage: "pending_admin" }, ...st.profileChanges] }));
-        notify("role:admin", `${nameOf(r.employeeId)} asked to change their ${r.field}.`, "/hrm/employees", "profile");
+        // A new Salary Bank goes straight to the Super Admin; everything else to Admin.
+        const bank = r.field === "Salary Bank";
+        update((st) => ({ ...st, profileChanges: [{ ...r, id: uid("PC"), submittedAt: today, stage: bank ? "pending_sa" : "pending_admin" }, ...st.profileChanges] }));
+        notify(bank ? "role:superadmin" : "role:admin", `${nameOf(r.employeeId)} asked to change their ${r.field}.`, bank ? "/hrm/approvals" : "/hrm/employees", "profile");
       },
       decideProfileChange: (reqId, d) => update((st) => {
         const r = st.profileChanges.find((x) => x.id === reqId);
         if (!r) return st;
+        if (r.field === "Salary Bank") {
+          const [bankName = "", accountNo = "", iban = "", bankCity = ""] = r.newValue.split("|").map((x) => x.trim());
+          return {
+            ...st,
+            employees: d === "approve" ? st.employees.map((e) => (e.id === r.employeeId ? { ...e, bankName, accountNo, iban, bankCity } : e)) : st.employees,
+            profileChanges: st.profileChanges.map((x) => (x.id === reqId ? { ...x, stage: d === "approve" ? "approved" : "rejected" } : x)),
+          };
+        }
         const field = ({ "Contact #": "phone", "WhatsApp #": "whatsapp", Email: "email", "Present Address": "presentAddress", "Emergency Contact": "emergencyContact" } as const)[r.field];
         return {
           ...st,
