@@ -75,7 +75,7 @@ export function LoginPage() {
         ) : (
         <form onSubmit={submit} className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl sm:p-8" noValidate>
           <h2 className="text-xl font-bold text-navy-900">Sign in</h2>
-          <p className="mb-6 mt-1 text-sm text-navy-700/60">Use the email or User ID given to you by the office.</p>
+          <p className="mb-6 mt-1 text-sm text-navy-700/60">Use the email or User ID given to you by the office. The Super Admin signs in with the official email.</p>
 
           <label className="mb-1 block text-xs font-semibold text-navy-700/80" htmlFor="uid">Email or User ID</label>
           <div className="relative mb-4">

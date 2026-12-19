@@ -188,9 +188,17 @@ export function findAccount(state: AccessState, login: string): Account | undefi
   const who = login.trim().toLowerCase();
   if (!who) return undefined;
   const all = Object.values(state.accounts);
-  const hit = all.find((a) => a.userId.toLowerCase() === who || (!!a.email && a.email.toLowerCase() === who));
-  if (hit) return hit;
   const sa = (process.env.SUPER_ADMIN_EMAIL ?? "").trim().toLowerCase();
+  const firstSuper = all.find((a) => a.profileId === "superadmin" && !a.suspended);
+  const byEmail = all.find((a) => !!a.email && a.email.toLowerCase() === who);
+  if (byEmail) return byEmail;
+  // A Super Admin signs in with their email only, never with a User ID (when an email is set,
+  // so nobody can be locked out by a missing email).
+  const byId = all.find((a) => a.userId.toLowerCase() === who);
+  if (byId) {
+    if (byId.profileId === "superadmin" && (byId.email || (sa && firstSuper?.employeeId === byId.employeeId))) return undefined;
+    return byId;
+  }
   if (sa && who === sa) return all.find((a) => a.profileId === "superadmin" && !a.suspended);
   return undefined;
 }
