@@ -36,6 +36,7 @@ export function defaultPolicy(today: string): Policy {
     absentDays: 1,
     leave: { Casual: 10, Sick: 8, Annual: 14, shortPerMonth: 2 },
     payrollDay: 10,
+    startDate: "",
     retentionPercent: 15,
     retentionOfGross: true,
     approvals: { leave: "sup_admin_sa", shortLeave: "sup_admin_sa", correction: "sup_admin" },
@@ -99,8 +100,9 @@ export function OfficeProvider({ children }: { children: React.ReactNode }) {
       let s = await loadStoreState<State>("office", KEY, remoteMode);
       if (!active) return;
       // Payroll update: retention is now 15% of gross salary by default.
+      if (s && s.policy.startDate === undefined) s = { ...s, policy: { ...s.policy, startDate: "" } };
       if (s && !s.policy.retentionOfGross) s = { ...s, policy: { ...s.policy, retentionPercent: 15, retentionOfGross: true } };
-      const st = s ?? (remoteMode && emptyStart ? { ...fresh(now), services: [] } : fresh(now));
+      const st = s ?? (remoteMode && emptyStart ? (() => { const f = fresh(now); return { ...f, services: [], policy: { ...f.policy, startDate: "2026-12-01" } }; })() : fresh(now));
       applyPolicy(st.policy);
       setState(st);
       setHydrated(true);

@@ -6,6 +6,7 @@ import type { useHR } from "../hr-store";
 import type { ApprovalRequest, AttendanceRecord } from "@/lib/types";
 import { fmtDate, parseYmd } from "@/lib/dates";
 import { canActOn } from "@/lib/approvals";
+import { countsFrom } from "@/lib/policy";
 import type { Role } from "@/lib/roles";
 
 type HR = NonNullable<ReturnType<typeof useHR>>;
@@ -20,7 +21,7 @@ function toDate(date: string, time?: string) {
 
 export function todayAttendance(hr: HR): AttendanceRecord[] {
   return hr.employees
-    .filter((e) => e.filingStatus === "Active" && e.joiningDate <= hr.today)
+    .filter((e) => e.filingStatus === "Active" && countsFrom(e.joiningDate) <= hr.today)
     .map((e) => {
       const s = hr.statusOf(e.id, hr.today);
       const p = hr.punchOf(e.id, hr.today);

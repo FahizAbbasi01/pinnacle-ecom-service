@@ -41,6 +41,8 @@ export interface Policy {
   absentDays: number;
   leave: { Casual: number; Sick: number; Annual: number; shortPerMonth: number };
   payrollDay: number;
+  /** First day the portal counts attendance and payroll (go-live). Earlier days and months are never shown. YYYY-MM-DD */
+  startDate: string;
   /** Fixed deduction for every employee, % of basic salary. */
   /** Default retention, % of gross salary (each employee can have their own in Payroll Setup). */
   retentionPercent: number;

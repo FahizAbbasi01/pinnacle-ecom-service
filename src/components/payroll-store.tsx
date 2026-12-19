@@ -11,6 +11,7 @@ import {
   type Benefit, type EmployeeDue, type EmpPay, type EmpRule, type HRLetter, type ItemCode, type PayItem, type PayLine, type PayRow, type PayrollRun, type SalaryStatus,
 } from "@/lib/payroll-types";
 import { calcSalary } from "@/lib/salary";
+import { firstPayMonth } from "@/lib/policy";
 import { dt, monthDays, ymd } from "@/lib/dates";
 import { pkr } from "@/lib/format";
 import { useRole } from "./role-context";
@@ -133,6 +134,8 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
     const today = ymd(role.now);
     if (Number(today.slice(8, 10)) < office.policy.payrollDay) return;
     const month = prevMonth(today.slice(0, 7));
+    // Months before the portal start date are never created.
+    if (month < firstPayMonth()) return;
     if (state.runs.some((r) => r.month === month)) return;
     setState((st) => (st && !st.runs.some((r) => r.month === month) ? { ...st, runs: [...st.runs, { month, auto: true, createdBy: "system", createdAt: dt(role.now!), emp: {} }] } : st));
     office.notify({ to: "role:superadmin", text: `Salaries for ${monthLabel(month)} were generated automatically and are waiting for your approval.`, href: `/hrm/payroll?m=${month}`, kind: "payroll" });
@@ -218,7 +221,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
       };
     };
     const find = (month: string) => s.runs.find((r) => r.month === month);
-    const staffFor = (month: string) => hr.employees.filter((e) => e.filingStatus === "Active" && e.joiningDate <= lastDay(month)).map((e) => e.id);
+    const staffFor = (month: string) => (month < firstPayMonth() ? [] : hr.employees.filter((e) => e.filingStatus === "Active" && e.joiningDate <= lastDay(month)).map((e) => e.id));
     const rowsFor = (month: string) => {
       const r = find(month);
       const ids = new Set([...staffFor(month), ...Object.keys(r?.emp ?? {}).filter((id) => r?.emp[id].approved)]);

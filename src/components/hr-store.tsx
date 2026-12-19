@@ -18,7 +18,7 @@ import {
   seedProfiles, seedPunches, seedHolidays, seedLeaves, seedCorrections, seedProfileChanges, seedRangeStart, isLateTime,
 } from "@/lib/hr-seed";
 import { addDays, dateRange, dt, hm, parseYmd, ymd } from "@/lib/dates";
-import { OFFICE_POLICY } from "@/lib/policy";
+import { OFFICE_POLICY, countsFrom } from "@/lib/policy";
 import { useRole } from "./role-context";
 import { useOffice } from "./office-store";
 import { STEP_LABEL, firstStage, nextStage as stepAfter, pathFor, targetFor } from "@/lib/approvals";
@@ -101,6 +101,16 @@ function topUp(s: State, now: Date): State {
 let counter = Date.now() % 100000;
 const uid = (p: string) => `${p}-${++counter}`;
 
+// Every new employee gets a fresh ID, even if two are added before the screen refreshes.
+const issuedIds = new Set<string>();
+function nextEmployeeId(list: { id: string }[]) {
+  let max = Math.max(0, ...list.map((e) => Number(e.id.slice(1)) || 0));
+  let id = "";
+  do { id = `E${String(++max).padStart(2, "0")}`; } while (issuedIds.has(id) || list.some((e) => e.id === id));
+  issuedIds.add(id);
+  return id;
+}
+
 export function HRProvider({ children }: { children: React.ReactNode }) {
   const { now, ready, remoteMode, emptyStart, sessionId, panelOf } = useRole();
   const office = useOffice();
@@ -144,7 +154,7 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
 
     const statusOf = (id: string, date: string): DayStatus => {
       const e = employee(id);
-      if (e && date < e.joiningDate) return "upcoming";
+      if (e && date < countsFrom(e.joiningDate)) return "upcoming";
       const p = punchOf(id, date);
       if (p?.checkIn) return isLateTime(p.checkIn, startMin, OFFICE_POLICY.graceMinutes) ? "late" : "present";
       if (s.holidays.some((h) => h.date === date)) return "holiday";
@@ -187,14 +197,12 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
       leaveUsed,
       saveEmployee: (p) => update((st) => ({ ...st, employees: st.employees.map((e) => (e.id === p.id ? p : e)) })),
       addEmployee: (p) => {
-        const max = Math.max(...s.employees.map((e) => Number(e.id.slice(1)) || 0));
-        const id = `E${String(max + 1).padStart(2, "0")}`;
+        const id = nextEmployeeId(s.employees);
         update((st) => ({ ...st, employees: [...st.employees, { ...p, id }] }));
         return id;
       },
       importEmployees: (list) => {
-        let max = Math.max(0, ...s.employees.map((e) => Number(e.id.slice(1)) || 0));
-        const added = list.map((p) => ({ ...p, id: `E${String(++max).padStart(2, "0")}` }));
+        const added = list.map((p) => ({ ...p, id: nextEmployeeId(s.employees) }));
         update((st) => ({ ...st, employees: [...st.employees, ...added] }));
         return added.map((e) => e.id);
       },

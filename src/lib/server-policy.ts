@@ -163,9 +163,22 @@ function mergeList(base: Obj[] | undefined, inc: Obj[], cur: Obj[], key = ""): {
     out.push(c);
   }
   const added: Obj[] = [];
-  for (const [id, ii] of im) {
-    if (b.has(id) || cm.has(id)) continue;
-    changes.push({ key, id, action: "create", fields: Object.keys(ii), after: ii });
+  const taken = new Set<string>([...cm.keys(), ...im.keys()]);
+  for (const [id, ii0] of im) {
+    if (b.has(id)) continue;
+    let ii = ii0;
+    if (cm.has(id)) {
+      // Two people added a record with the same ID at the same time: keep both, give this one the next free ID.
+      if (same(cm.get(id), ii0) || key === "punches") continue;
+      const m = /^(.*?)(\d+)$/.exec(id);
+      if (!m) continue;
+      let n = Number(m[2]);
+      let nid = id;
+      while (taken.has(nid)) nid = `${m[1]}${String(++n).padStart(m[2].length, "0")}`;
+      taken.add(nid);
+      ii = { ...ii0, id: nid };
+    }
+    changes.push({ key, id: idOf(ii)!, action: "create", fields: Object.keys(ii), after: ii });
     added.push(ii);
   }
   const front = added.length > 0 && idOf(inc[0]) === idOf(added[0]);

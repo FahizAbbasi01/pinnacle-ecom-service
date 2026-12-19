@@ -11,7 +11,7 @@ import { ApprovalTrail, Avatar, STATUS_META, StatusBadge, StageBadge } from "./c
 import { useActor } from "../crm/common";
 import { canActOn } from "@/lib/approvals";
 import { addDays, dateRange, fmtDate, fmtHours, fmtTime, hoursBetween, monthDays, parseYmd } from "@/lib/dates";
-import { OFFICE_POLICY } from "@/lib/policy";
+import { OFFICE_POLICY, countsFrom } from "@/lib/policy";
 import type { DayStatus, LeaveRequest, RequestStage } from "@/lib/hr-types";
 
 type HR = NonNullable<ReturnType<typeof useHR>>;
@@ -30,7 +30,7 @@ export function DailySheet({ hr }: { hr: HR }) {
   const canEditPunch = can("hrm/attendance", 3);
   const [date, setDate] = useState(hr.today);
   const [editing, setEditing] = useState<{ id: string; in: string; out: string } | null>(null);
-  const active = hr.employees.filter((e) => e.filingStatus === "Active" && e.joiningDate <= date && inScope("hrm/attendance", [e.id]));
+  const active = hr.employees.filter((e) => e.filingStatus === "Active" && countsFrom(e.joiningDate) <= date && inScope("hrm/attendance", [e.id]));
   const rows = active.map((e) => ({ e, p: hr.punchOf(e.id, date), s: hr.statusOf(e.id, date) }));
   const counts = (["present", "late", "leave", "absent"] as DayStatus[]).map((s) => [s, rows.filter((r) => r.s === s).length] as const);
   const isToday = date === hr.today;

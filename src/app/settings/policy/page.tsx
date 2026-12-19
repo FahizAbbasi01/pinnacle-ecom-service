@@ -61,6 +61,7 @@ function describeChanges(a: Policy, b: Policy, nameOf: (id: string) => string): 
   ch("Annual leave", a.leave.Annual, b.leave.Annual);
   ch("Short leaves per month", a.leave.shortPerMonth, b.leave.shortPerMonth);
   ch("Payroll day", a.payrollDay, b.payrollDay);
+  ch("Portal start date", a.startDate, b.startDate);
   ch("Retention %", a.retentionPercent, b.retentionPercent);
   (["leave", "shortLeave", "correction"] as const).forEach((k) =>
     ch(`Approvals for ${k === "shortLeave" ? "short leave" : k}`, CHAINS.find((c) => c.value === a.approvals[k])?.label, CHAINS.find((c) => c.value === b.approvals[k])?.label));
@@ -165,6 +166,7 @@ export default function PolicyPage() {
               <Field label="Start time" error={errors.shiftStart}><Input type="time" value={p.shiftStart} onChange={(e) => set({ shiftStart: e.target.value })} /></Field>
               <Field label="End time" error={errors.shiftEnd}><Input type="time" value={p.shiftEnd} onChange={(e) => set({ shiftEnd: e.target.value })} /></Field>
               <Field label="Grace time (minutes)" error={errors.grace} hint="Not late within this time"><Input type="number" min={0} value={p.graceMinutes} onChange={(e) => set({ graceMinutes: num(e.target.value) })} /></Field>
+              <Field label="Portal start date" hint="Attendance and payroll count from this day. Nothing earlier is shown."><Input type="date" value={p.startDate} onChange={(e) => set({ startDate: e.target.value })} /></Field>
               <Field label="Payroll day" error={errors.payroll} hint="Salaries paid on this day"><Input type="number" min={1} max={28} value={p.payrollDay} onChange={(e) => set({ payrollDay: num(e.target.value) })} /></Field>
             </div>
             <div className="mt-4 text-xs font-semibold text-navy-700/80">Working days</div>

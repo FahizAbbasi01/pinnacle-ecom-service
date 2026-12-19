@@ -14,7 +14,7 @@ import {
   CODES, ITEM_CODES, SALARY_STATUS, lastDay, monthLabel, prevMonth,
   type ItemCode, type PayCode, type PayRow, type SalaryStatus,
 } from "@/lib/payroll-types";
-import { OFFICE_POLICY } from "@/lib/policy";
+import { OFFICE_POLICY, firstPayMonth } from "@/lib/policy";
 import { fmtDt, ymd } from "@/lib/dates";
 import { pkr, pkrShort } from "@/lib/format";
 
@@ -34,7 +34,8 @@ export default function PayrollPage() {
     // ?m=YYYY-MM opens that month; otherwise last month (paid on the 10th for the month before).
     if (!r.now || month) return;
     const q = new URLSearchParams(window.location.search).get("m");
-    setMonth(q && /^\d{4}-\d{2}$/.test(q) ? q : prevMonth(ymd(r.now).slice(0, 7)));
+    const want = q && /^\d{4}-\d{2}$/.test(q) ? q : prevMonth(ymd(r.now).slice(0, 7));
+    setMonth(want < firstPayMonth() ? firstPayMonth() : want);
   }, [r.now, month]);
   useEffect(() => setSel([]), [month]);
 
@@ -50,7 +51,8 @@ export default function PayrollPage() {
 
   const today = ymd(r.now);
   const thisMonth = today.slice(0, 7);
-  const months = Array.from({ length: 6 }, (_, i) => { let m = thisMonth; for (let k = 0; k < i; k++) m = prevMonth(m); return m; });
+  // No salary history before the portal start date.
+  const months = Array.from({ length: 6 }, (_, i) => { let m = thisMonth; for (let k = 0; k < i; k++) m = prevMonth(m); return m; }).filter((m) => m >= firstPayMonth());
   const run = p.run(month);
   const rows = p.rowsFor(month);
   const isSA = r.role === "superadmin";

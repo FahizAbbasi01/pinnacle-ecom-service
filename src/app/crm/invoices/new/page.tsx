@@ -216,6 +216,7 @@ export default function NewDocPage() {
               <Field label="Bank account on the document">
                 <Select value={bank?.id ?? ""} onChange={(e) => setBankId(e.target.value)} options={b.settings.banks.map((x) => ({ value: x.id, label: `${x.bankName} – ${x.number}${x.primary ? " (primary)" : ""}` }))} />
               </Field>
+              {!b.settings.banks.length && <div className="flex gap-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-800"><AlertTriangle size={13} className="mt-0.5 shrink-0" />No bank account added yet. Super Admin adds it in Billing Settings.</div>}
               {b.sampleBanks && <div className="flex gap-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-800"><AlertTriangle size={13} className="mt-0.5 shrink-0" />Bank details are still sample numbers. Super Admin should update them in Billing Settings.</div>}
               <Field label={`Discount % (your limit ${a.discountLimit}%)`} error={tried || discount > a.discountLimit ? errs.discount : ""}>
                 <Input type="number" min={0} max={100} value={discount || ""} onChange={(e) => setDiscount(Number(e.target.value))} />

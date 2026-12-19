@@ -29,6 +29,9 @@ export async function GET(req: Request) {
     if (Number(today.slice(8, 10)) < payrollDay) {
       return NextResponse.json({ ok: true, skipped: "Before payroll day" });
     }
+    if (month < (office?.policy?.startDate ?? "").slice(0, 7)) {
+      return NextResponse.json({ ok: true, skipped: "Before the portal start date" });
+    }
     if (!payroll) {
       return NextResponse.json({ ok: true, skipped: "Payroll not initialized" });
     }

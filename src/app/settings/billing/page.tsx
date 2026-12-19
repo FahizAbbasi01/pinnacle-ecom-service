@@ -64,6 +64,13 @@ export default function BillingSettingsPage() {
     <>
       <PageHeader title="Billing Settings" subtitle={`Used on every quotation, invoice and receipt · Last saved ${fmtDt(b.settings.updatedAt)} by ${nameOf(b.settings.updatedBy)}`} />
 
+      {!b.settings.banks.length && !draft && (
+        <div className="mb-4 flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-[13px] text-amber-900 ring-1 ring-amber-200">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <span>No bank account yet. Open <b>Bank accounts</b> and add your real account before making an invoice.</span>
+        </div>
+      )}
+
       {b.sampleBanks && !draft && (
         <div className="mb-4 flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-[13px] text-amber-900 ring-1 ring-amber-200">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />

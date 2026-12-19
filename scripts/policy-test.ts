@@ -142,5 +142,18 @@ check("other staff don't see the requested bank numbers", !sbSeenBySales2 || sbS
 r = save("hr", hrWithSB, "E01", (d) => { const x = d.profileChanges.find((y: any) => y.id === "PC-T1"); x.stage = "approved"; const e = d.employees.find((z: any) => z.id === "E07"); e.bankName = "Soneri Bank"; e.iban = "PK36SONE0001234567890123"; });
 check("Super Admin can approve it: " + r.err, !r.err);
 
+// ── Two people add an employee with the same ID at the same time ──
+{
+  const base = structuredClone(hr);
+  const mk = (name: string) => ({ ...structuredClone(E05), id: "E99", name, cnic: "" });
+  const afterAli = structuredClone(hr); afterAli.employees.push(mk("Ali"));
+  const inc = structuredClone(hr); inc.employees.push(mk("Hassan"));
+  const m = merge3(base, inc, afterAli) as any;
+  const ids = m.value.employees.map((e: any) => e.id);
+  check("same-time employee add keeps both", m.value.employees.some((e: any) => e.name === "Ali") && m.value.employees.some((e: any) => e.name === "Hassan"));
+  check("employee IDs stay unique", new Set(ids).size === ids.length);
+  check("second one got the next free ID", m.value.employees.find((e: any) => e.name === "Hassan")?.id === "E100");
+}
+
 console.log({ ok, bad });
 process.exit(bad ? 1 : 0);

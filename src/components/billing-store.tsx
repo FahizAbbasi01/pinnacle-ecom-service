@@ -174,7 +174,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const s = await loadStoreState<State>("billing", KEY, remoteMode);
       if (!active) return;
-      setState(s ?? (remoteMode && emptyStart ? { ...seed(now), docs: [], vouchers: [], notices: [], seq: { QT: 1, INV: 1, RCPT: 1, NT: 1 } } : seed(now)));
+      setState(s ?? (remoteMode && emptyStart ? (() => { const f = seed(now); return { ...f, settings: { ...f.settings, banks: [] }, sampleBanks: false, docs: [], vouchers: [], notices: [], seq: { QT: 1, INV: 1, RCPT: 1, NT: 1 } }; })() : seed(now)));
       setHydrated(true);
     })();
     return () => { active = false; };

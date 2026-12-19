@@ -12,6 +12,8 @@ export const OFFICE_POLICY = {
   /** 0 = Sunday. Working days are Monday to Saturday. */
   weeklyOff: [0],
   payrollDay: 10,
+  /** First day attendance and payroll count (go-live). Empty = no limit. */
+  startDate: "",
   /**
    * Yearly leave entitlement. The requirements don't fix these numbers, so these are
    * placeholders until the Super Admin sets them in Office Policy.
@@ -28,6 +30,7 @@ export function applyPolicy(p: Policy) {
   OFFICE_POLICY.graceMinutes = p.graceMinutes;
   OFFICE_POLICY.weeklyOff = [0, 1, 2, 3, 4, 5, 6].filter((d) => !p.workingDays.includes(d));
   OFFICE_POLICY.payrollDay = p.payrollDay;
+  OFFICE_POLICY.startDate = p.startDate || "";
   OFFICE_POLICY.leaveEntitlement = { Casual: p.leave.Casual, Sick: p.leave.Sick, Annual: p.leave.Annual };
 }
 
@@ -79,3 +82,8 @@ export function shiftText(): string {
   const days = work.length ? `${names[work[0]]}–${names[work[work.length - 1]]}` : "";
   return `${t(OFFICE_POLICY.shiftStart)} – ${t(OFFICE_POLICY.shiftEnd)}${days ? `, ${days}` : ""}`;
 }
+
+/** An employee's attendance counts from the later of their joining date and the portal start date. */
+export const countsFrom = (joiningDate: string) => (joiningDate > OFFICE_POLICY.startDate ? joiningDate : OFFICE_POLICY.startDate);
+/** The first salary month (the month of the start date). Earlier months are never created or shown. */
+export const firstPayMonth = () => OFFICE_POLICY.startDate.slice(0, 7);
