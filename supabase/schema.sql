@@ -38,6 +38,13 @@ create index if not exists idx_portal_audit_created_at
 alter table public.portal_state enable row level security;
 alter table public.portal_audit_logs enable row level security;
 
+-- The portal's server (service_role key) must be able to read and write these tables,
+-- also when "Grant API access to new tables automatically" was switched off.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.portal_state to service_role;
+grant select, insert on public.portal_audit_logs to service_role;
+grant usage, select on sequence public.portal_audit_logs_id_seq to service_role;
+
 -- Private Storage bucket for employee documents, request attachments, and expense receipts.
 insert into storage.buckets (id, name, public)
 values ('portal-files', 'portal-files', false)
