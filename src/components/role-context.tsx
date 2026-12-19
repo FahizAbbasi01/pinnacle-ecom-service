@@ -213,7 +213,8 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         if (!cur) return "No account for this employee.";
         const losingSuper = cur.profileId === "superadmin" && !cur.suspended &&
           ((patch.profileId && patch.profileId !== "superadmin") || patch.suspended);
-        if (losingSuper && employeeId === sessionId) return "You are signed in as this person. A Super Admin can't remove their own Super Admin access – ask another Super Admin to do it.";
+        if (patch.profileId === "superadmin" && cur.profileId !== "superadmin" && superCount() >= 1) return "Only one Super Admin is allowed. Use Admin for everyone else.";
+                if (losingSuper && employeeId === sessionId) return "You are signed in as this person. A Super Admin can't remove their own Super Admin access – ask another Super Admin to do it.";
                 if (losingSuper && superCount() <= 1) return "At least one active Super Admin is needed, so this can't be changed.";
         if (patch.email) {
           const e = patch.email.trim().toLowerCase();
