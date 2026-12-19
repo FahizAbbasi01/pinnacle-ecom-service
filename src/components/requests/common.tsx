@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { prepareUpload } from "@/lib/upload-limits";
 import { FileText, Paperclip, X } from "lucide-react";
 import { useRole } from "../role-context";
 import { useHR } from "../hr-store";
 import { Badge } from "../ui";
 import { REQUEST_STATUS, type Attachment, type RequestStatus } from "@/lib/request-types";
 
-export const MAX_FILE = 1024 * 1024; // 1 MB each in sample mode
+export const MAX_FILE = 500 * 1024; // 500 KB each – attachments are saved inside the request
 export const MAX_FILES = 5;
 
 export function RequestStatusBadge({ s }: { s: RequestStatus }) {
@@ -42,9 +43,11 @@ export function AttachPicker({ files, onChange, compact = false }: { files: Atta
     const out = [...files];
     for (const f of Array.from(list)) {
       if (out.length >= MAX_FILES) { setErr(`Up to ${MAX_FILES} files.`); break; }
-      if (f.size > MAX_FILE) { setErr(`${f.name} is bigger than 1 MB. Send a smaller photo or PDF.`); continue; }
-      const dataUrl = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f); });
-      out.push({ name: f.name, type: f.type, size: f.size, dataUrl });
+      const ready = await prepareUpload(f, { maxKb: MAX_FILE / 1024, maxSide: 1280 });
+      if (!ready.file) { setErr(ready.error ?? `${f.name} is too large.`); continue; }
+      const small = ready.file;
+      const dataUrl = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(small); });
+      out.push({ name: small.name, type: small.type, size: small.size, dataUrl });
     }
     onChange(out);
     if (ref.current) ref.current.value = "";

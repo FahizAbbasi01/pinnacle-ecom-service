@@ -6,10 +6,11 @@ import { DOC_KINDS, type DocKind, type EmployeeDocument } from "@/lib/hr-types";
 import { fmtDate } from "@/lib/dates";
 import { Button, Modal, Select } from "../forms";
 import { deleteFile, getFile, newFileId, putFile } from "@/lib/file-store";
+import { MAX_UPLOAD_KB, prepareUpload } from "@/lib/upload-limits";
 import { Badge } from "../ui";
 
 const REQUIRED: DocKind[] = ["CNIC", "Father CNIC", "CV", "Last Education"];
-const MAX_MB = 5;
+const MAX_MB = MAX_UPLOAD_KB / 1024;
 
 export function missingDocs(docs: EmployeeDocument[]): DocKind[] {
   return REQUIRED.filter((k) => !docs.some((d) => d.kind === k));
@@ -36,12 +37,14 @@ export function DocumentsEditor({ docs, today, canUpload, canVerify, canRemove, 
   const input = useRef<HTMLInputElement>(null);
   const missing = missingDocs(docs);
 
-  const pick = async (f?: File) => {
-    if (!f) return;
-    if (f.size > MAX_MB * 1024 * 1024) return setError(`File is larger than ${MAX_MB} MB`);
-    if (!/\.(pdf|jpe?g|png|docx?)$/i.test(f.name)) return setError("Use PDF, JPG, PNG or Word files");
+  const pick = async (raw?: File) => {
+    if (!raw) return;
+    if (!/\.(pdf|jpe?g|png|docx?)$/i.test(raw.name)) return setError("Use PDF, JPG, PNG or Word files");
     setError("");
     setBusy(true);
+    const ready = await prepareUpload(raw);
+    if (!ready.file) { setBusy(false); if (input.current) input.current.value = ""; return setError(ready.error ?? "File too large"); }
+    const f = ready.file;
     const fileId = newFileId();
     try { await putFile(fileId, f); } catch { setBusy(false); return setError("Could not save the file in this browser. Try a smaller file."); }
     setBusy(false);
@@ -97,7 +100,7 @@ export function DocumentsEditor({ docs, today, canUpload, canVerify, canRemove, 
           <Button type="button" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Upload file
           </Button>
-          <span className="text-xs text-slate-400">PDF, JPG, PNG or Word, max {MAX_MB} MB</span>
+          <span className="text-xs text-slate-400">PDF, JPG, PNG or Word, max {MAX_MB} MB · photos are shrunk automatically</span>
           {error && <span className="w-full text-xs text-rose-600">{error}</span>}
         </div>
       )}
