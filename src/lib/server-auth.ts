@@ -126,10 +126,33 @@ export function sanitizeAccessState(state: AccessState): AccessState {
   return { ...state, accounts };
 }
 
+/** Two people must never share a User ID: the later one gets the next free PES number. */
+export function dedupeUserIds(state: AccessState): { state: AccessState; changed: boolean } {
+  const seen = new Set<string>();
+  let max = Math.max(0, ...Object.values(state.accounts).map((a) => Number(String(a.userId).replace(/\D/g, "")) || 0));
+  let changed = false;
+  const accounts: Record<string, Account> = {};
+  for (const [id, acc] of Object.entries(state.accounts)) {
+    const key = String(acc.userId).trim().toLowerCase();
+    if (!key || seen.has(key)) {
+      max += 1;
+      accounts[id] = { ...acc, userId: `PES-${String(max).padStart(3, "0")}` };
+      changed = true;
+    } else {
+      seen.add(key);
+      accounts[id] = acc;
+    }
+  }
+  return { state: changed ? { ...state, accounts } : state, changed };
+}
+
 export async function ensureAccessState(): Promise<AccessState> {
   const existing = await readStore<AccessState>("access");
   if (existing) {
-    return migrateAccess(existing);
+    const migrated = migrateAccess(existing);
+    const d = dedupeUserIds(migrated);
+    if (d.changed) await writeStore("access", d.state, "system");
+    return d.state;
   }
   const hashed = hashPassword(DEMO_PASSWORD);
   const accounts = Object.fromEntries(
@@ -157,7 +180,7 @@ export function mergeAndHashPasswords(incoming: AccessState, existing: AccessSta
         : hashPassword(acc.password);
     accounts[id] = { ...acc, password: nextPassword };
   }
-  return { ...incoming, accounts };
+  return dedupeUserIds({ ...incoming, accounts }).state;
 }
 
 /** Find an account by User ID or sign-in email. SUPER_ADMIN_EMAIL (Vercel) always opens the first Super Admin. */
