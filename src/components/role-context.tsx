@@ -166,7 +166,8 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
             return "Unable to reach server. Please try again.";
           }
         }
-        const a = Object.values(s.accounts).find((x) => x.userId.toLowerCase() === userId.trim().toLowerCase());
+        const who = userId.trim().toLowerCase();
+        const a = Object.values(s.accounts).find((x) => x.userId.toLowerCase() === who || (!!x.email && x.email.toLowerCase() === who));
         if (!a || a.password !== password) return "Wrong User ID or password.";
         if (a.suspended) return "Your account is suspended. Please contact the office.";
         setSessionId(a.employeeId);
@@ -213,6 +214,13 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         const losingSuper = cur.profileId === "superadmin" && !cur.suspended &&
           ((patch.profileId && patch.profileId !== "superadmin") || patch.suspended);
         if (losingSuper && superCount() <= 1) return "At least one active Super Admin is needed, so this can't be changed.";
+        if (patch.email) {
+          const e = patch.email.trim().toLowerCase();
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return "Enter a valid email address.";
+          const clash = Object.values(s.accounts).some((a) => a.employeeId !== employeeId && (a.email ?? "").toLowerCase() === e);
+          if (clash) return "This email is already used by someone else.";
+          patch = { ...patch, email: e };
+        }
         if (patch.userId) {
           const clash = Object.values(s.accounts).some((a) => a.employeeId !== employeeId && a.userId.toLowerCase() === patch.userId!.toLowerCase());
           if (clash) return "This User ID is already used by someone else.";

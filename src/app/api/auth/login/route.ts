@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { appendAudit, isSupabaseConfigured, writeStore } from "@/lib/supabase-server";
 import {
-  SESSION_COOKIE, ensureAccessState, hashPassword, sanitizeAccessState, signSessionToken, verifyPassword,
+  SESSION_COOKIE, ensureAccessState, findAccount, hashPassword, sanitizeAccessState, signSessionToken, verifyPassword,
 } from "@/lib/server-auth";
 
 export async function POST(req: Request) {
@@ -13,18 +13,18 @@ export async function POST(req: Request) {
     const userId = String(body.userId ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
     if (!userId || !password) {
-      return NextResponse.json({ error: "Enter your User ID and password." }, { status: 400 });
+      return NextResponse.json({ error: "Enter your email or User ID, and password." }, { status: 400 });
     }
 
     const access = await ensureAccessState();
-    const acc = Object.values(access.accounts).find((x) => x.userId.toLowerCase() === userId);
+    const acc = findAccount(access, userId);
     if (!acc) {
-      return NextResponse.json({ error: "Wrong User ID or password." }, { status: 401 });
+      return NextResponse.json({ error: "Wrong email / User ID or password." }, { status: 401 });
     }
     const check = verifyPassword(password, acc.password);
     if (!check.ok) {
       await appendAudit(acc.employeeId, "auth", "login_failed", `Wrong password for ${acc.userId}`, { ip: req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? null });
-      return NextResponse.json({ error: "Wrong User ID or password." }, { status: 401 });
+      return NextResponse.json({ error: "Wrong email / User ID or password." }, { status: 401 });
     }
     if (acc.suspended) {
       return NextResponse.json({ error: "Your account is suspended. Please contact the office." }, { status: 403 });

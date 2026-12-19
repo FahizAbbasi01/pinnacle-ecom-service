@@ -111,6 +111,50 @@ export function mergeAndHashPasswords(incoming: AccessState, existing: AccessSta
   return { ...incoming, accounts };
 }
 
+/** Find an account by User ID or sign-in email. SUPER_ADMIN_EMAIL (Vercel) always opens the first Super Admin. */
+export function findAccount(state: AccessState, login: string): Account | undefined {
+  const who = login.trim().toLowerCase();
+  if (!who) return undefined;
+  const all = Object.values(state.accounts);
+  const hit = all.find((a) => a.userId.toLowerCase() === who || (!!a.email && a.email.toLowerCase() === who));
+  if (hit) return hit;
+  const sa = (process.env.SUPER_ADMIN_EMAIL ?? "").trim().toLowerCase();
+  if (sa && who === sa) return all.find((a) => a.profileId === "superadmin" && !a.suspended);
+  return undefined;
+}
+
+/** Email address the reset link goes to for this account (Super Admin only). */
+export function resetEmailFor(acc: Account): string | null {
+  if (acc.profileId !== "superadmin" || acc.suspended) return null;
+  return (acc.email || process.env.SUPER_ADMIN_EMAIL || "").trim().toLowerCase() || null;
+}
+
+const RESET_MINUTES = 30;
+const pwTag = (hash: string) => crypto.createHash("sha256").update(hash).digest("base64url").slice(0, 16);
+
+/** One-time reset link token: expires in 30 minutes and stops working once the password changes. */
+export function signResetToken(acc: Account): string {
+  const payload = Buffer.from(JSON.stringify({ sub: acc.employeeId, exp: Math.floor(Date.now() / 1000) + RESET_MINUTES * 60, pw: pwTag(acc.password), t: "reset" })).toString("base64url");
+  const sig = crypto.createHmac("sha256", secretKey()).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+export function verifyResetToken(token: string, state: AccessState): Account | null {
+  const [payload, sig] = (token || "").split(".");
+  if (!payload || !sig) return null;
+  const expected = crypto.createHmac("sha256", secretKey()).update(payload).digest("base64url");
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const d = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sub?: string; exp?: number; pw?: string; t?: string };
+    if (d.t !== "reset" || !d.sub || !d.exp || d.exp < Math.floor(Date.now() / 1000)) return null;
+    const acc = state.accounts[d.sub];
+    if (!acc || acc.profileId !== "superadmin" || acc.suspended || pwTag(acc.password) !== d.pw) return null;
+    return acc;
+  } catch {
+    return null;
+  }
+}
+
 export function isSuperAdminAccount(state: AccessState, employeeId: string): boolean {
   const acc = state.accounts[employeeId];
   return Boolean(acc && !acc.suspended && acc.profileId === "superadmin");

@@ -92,7 +92,7 @@ export default function RolesPage() {
   const [draft, setDraft] = useState<Profile | null>(null);
   const [custom, setCustom] = useState<string | null>(null);
   const [customDraft, setCustomDraft] = useState<{ overrides: Record<string, ModulePerm>; salary?: boolean; approve?: boolean } | null>(null);
-  const [pw, setPw] = useState<{ id: string; a: string; b: string } | null>(null);
+  const [pw, setPw] = useState<{ id: string; a: string; b: string; email: string } | null>(null);
   const [suspend, setSuspend] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -161,7 +161,7 @@ export default function RolesPage() {
                         options={r.profiles.map((p) => ({ value: p.id, label: p.name }))} />
                       <div className="flex gap-1.5">
                         <Button size="sm" variant="secondary" onClick={() => { setCustom(e.id); setCustomDraft({ overrides: { ...a.overrides }, salary: a.salary, approve: a.approve }); }}><SlidersHorizontal size={13} /> Customise</Button>
-                        <Button size="sm" variant="secondary" onClick={() => setPw({ id: e.id, a: "", b: "" })}><KeyRound size={13} /> <span className="hidden sm:inline">Password</span></Button>
+                        <Button size="sm" variant="secondary" onClick={() => setPw({ id: e.id, a: "", b: "", email: r.accounts[e.id]?.email ?? "" })}><KeyRound size={13} /> <span className="hidden sm:inline">Email & password</span></Button>
                         {a.suspended
                           ? <Button size="sm" onClick={() => say(r.updateAccount(e.id, { suspended: false }, `Reinstated ${e.name}`), `${e.name} can sign in again. All their records are kept.`)}><UserCheck size={13} /> Reinstate</Button>
                           : <Button size="sm" variant="secondary" className="!text-rose-600" onClick={() => setSuspend(e.id)}><UserX size={13} /> <span className="hidden sm:inline">Suspend</span></Button>}
@@ -276,13 +276,25 @@ export default function RolesPage() {
       )}
 
       {pw && (
-        <Modal title={`Reset password – ${hr.nameOf(pw.id)}`} onClose={() => setPw(null)} footer={<>
+        <Modal title={`Sign-in details – ${hr.nameOf(pw.id)}`} onClose={() => setPw(null)} footer={<>
           <Button variant="secondary" onClick={() => setPw(null)}>Cancel</Button>
-          <Button disabled={pw.a.length < 6 || pw.a !== pw.b} onClick={() => { say(r.updateAccount(pw.id, { password: pw.a }, `Reset password for ${hr.nameOf(pw.id)}`), `New password set for ${hr.nameOf(pw.id)}. Give it to them in person.`); setPw(null); }}>Set new password</Button>
+          <Button
+            disabled={(pw.a !== "" && (pw.a.length < 8 || pw.a !== pw.b)) || (pw.a === "" && pw.email.trim().toLowerCase() === (r.accounts[pw.id]?.email ?? ""))}
+            onClick={() => {
+              const patch: { email?: string; password?: string } = {};
+              const em = pw.email.trim().toLowerCase();
+              if (em !== (r.accounts[pw.id]?.email ?? "")) patch.email = em || undefined;
+              if (pw.a) patch.password = pw.a;
+              const err = r.updateAccount(pw.id, patch, `Changed sign-in details for ${hr.nameOf(pw.id)}${patch.email !== undefined ? " (email)" : ""}${patch.password ? " (password)" : ""}`);
+              say(err, `Saved for ${hr.nameOf(pw.id)}.${patch.password ? " Give them the new password in person." : ""}`);
+              if (!err) setPw(null);
+            }}>Save</Button>
         </>}>
-          <p className="mb-3 text-[13px] text-slate-600">Employees can&apos;t change their own password – only you can. User ID: <b>{r.accounts[pw.id]?.userId}</b></p>
+          <p className="mb-3 text-[13px] text-slate-600">Employees can&apos;t change their own email or password – only you can. They can sign in with the email or User ID <b>{r.accounts[pw.id]?.userId}</b>.</p>
           <div className="space-y-3">
-            <Field label="New password" hint="At least 6 characters"><Input type="text" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} /></Field>
+            <Field label="Sign-in email" hint={r.accounts[pw.id]?.profileId === "superadmin" ? "Official email – password reset links are sent here" : "Optional"}><Input type="email" value={pw.email} placeholder="name@company.com" onChange={(e) => setPw({ ...pw, email: e.target.value })} /></Field>
+            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">New password <span className="font-normal normal-case">(leave empty to keep the current one)</span></p>
+            <Field label="New password" hint="At least 8 characters"><Input type="text" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} /></Field>
             <Field label="Type it again" error={pw.b && pw.a !== pw.b ? "The two passwords are different" : undefined}><Input type="text" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} /></Field>
           </div>
         </Modal>

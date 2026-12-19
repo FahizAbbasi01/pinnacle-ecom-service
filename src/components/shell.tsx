@@ -177,6 +177,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <img src="/brand/logo-mark.svg" alt="" className="h-16 w-auto animate-pulse rounded-2xl bg-white p-2" />
     </div>;
   }
+  // The emailed reset page works without signing in.
+  if (pathname === "/reset") return <>{children}</>;
   if (!sessionId) return <LoginPage />;
 
   const groups = navFor(role, perm);

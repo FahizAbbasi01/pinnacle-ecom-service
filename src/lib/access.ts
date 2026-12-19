@@ -73,6 +73,8 @@ export interface Profile {
 export interface Account {
   employeeId: string;
   userId: string;
+  /** Sign-in email set by the Super Admin (optional). Employees can sign in with this or the User ID. */
+  email?: string;
   /** Sample mode only – replaced by secure hashed passwords when the database and login are connected. */
   password: string;
   profileId: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeOff, Lock, LogIn, User } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Lock, LogIn, Mail, User } from "lucide-react";
 import { useRole } from "./role-context";
 import { DEMO_PASSWORD } from "@/lib/access";
 
@@ -12,10 +12,25 @@ export function LoginPage() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [forgot, setForgot] = useState(false);
+  const [fEmail, setFEmail] = useState("");
+  const [fMsg, setFMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const sendReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fEmail.includes("@")) return setFMsg({ ok: false, text: "Enter the Super Admin email." });
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/forgot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: fEmail }) });
+      const j = await res.json();
+      setFMsg(res.ok ? { ok: true, text: j.message } : { ok: false, text: j.error ?? "Could not send the email." });
+    } catch { setFMsg({ ok: false, text: "Unable to reach server. Please try again." }); }
+    setBusy(false);
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userId.trim() || !password) return setError("Enter your User ID and password.");
+    if (!userId.trim() || !password) return setError("Enter your email or User ID, and password.");
     setBusy(true);
     const err = await login(userId, password);
     setBusy(false);
@@ -40,15 +55,33 @@ export function LoginPage() {
 
       {/* Form side */}
       <div className="flex flex-1 items-start justify-center px-5 pb-10 lg:items-center lg:bg-white/5 lg:p-12">
+        {forgot ? (
+        <form onSubmit={sendReset} className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl sm:p-8" noValidate>
+          <button type="button" onClick={() => { setForgot(false); setFMsg(null); }} className="mb-3 flex items-center gap-1 text-xs font-semibold text-brand-700"><ArrowLeft size={14} /> Back to sign in</button>
+          <h2 className="text-xl font-bold text-navy-900">Super Admin password reset</h2>
+          <p className="mb-5 mt-1 text-sm text-navy-700/60">Enter the Super Admin&apos;s official email. A reset link will be sent there.</p>
+          <label className="mb-1 block text-xs font-semibold text-navy-700/80" htmlFor="femail">Official email</label>
+          <div className="relative mb-3">
+            <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-700/40" />
+            <input id="femail" type="email" autoComplete="email" value={fEmail} onChange={(e) => { setFEmail(e.target.value); setFMsg(null); }}
+              className="w-full rounded-xl border border-navy-100 py-3 pl-9 pr-3 text-[15px] text-navy-900 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100" />
+          </div>
+          {fMsg && <div className={`mb-3 rounded-xl px-3 py-2 text-[13px] font-medium ${fMsg.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-700"}`}>{fMsg.text}</div>}
+          <button type="submit" disabled={busy} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 text-[15px] font-bold text-white hover:bg-brand-700 disabled:opacity-60">
+            <Mail size={17} /> {busy ? "Sending…" : "Send reset link"}
+          </button>
+          <p className="mt-4 text-center text-xs text-navy-700/60">Employees: ask the Super Admin to reset your password.</p>
+        </form>
+        ) : (
         <form onSubmit={submit} className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl sm:p-8" noValidate>
           <h2 className="text-xl font-bold text-navy-900">Sign in</h2>
-          <p className="mb-6 mt-1 text-sm text-navy-700/60">Use the User ID given to you by the office.</p>
+          <p className="mb-6 mt-1 text-sm text-navy-700/60">Use the email or User ID given to you by the office.</p>
 
-          <label className="mb-1 block text-xs font-semibold text-navy-700/80" htmlFor="uid">User ID</label>
+          <label className="mb-1 block text-xs font-semibold text-navy-700/80" htmlFor="uid">Email or User ID</label>
           <div className="relative mb-4">
             <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-700/40" />
             <input
-              id="uid" autoComplete="username" autoCapitalize="characters" value={userId} placeholder="e.g. PES-007"
+              id="uid" autoComplete="username" autoCapitalize="none" value={userId} placeholder="name@company.com or PES-007"
               onChange={(e) => { setUserId(e.target.value); setError(""); }}
               className="w-full rounded-xl border border-navy-100 py-3 pl-9 pr-3 text-[15px] text-navy-900 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100"
             />
@@ -73,7 +106,10 @@ export function LoginPage() {
             <LogIn size={17} /> {busy ? "Signing in…" : "Sign in"}
           </button>
 
-          <p className="mt-4 text-center text-xs text-navy-700/60">Forgot your password? Ask the Super Admin to reset it.</p>
+          <p className="mt-4 text-center text-xs text-navy-700/60">
+            Forgot your password? Ask the Super Admin to reset it.
+            {remoteMode && <><br /><button type="button" onClick={() => { setForgot(true); setError(""); }} className="mt-1 font-semibold text-brand-700 hover:underline">Super Admin: reset by email</button></>}
+          </p>
 
           {!remoteMode && (
             <div className="mt-6 rounded-xl bg-amber-50 p-3 text-[11.5px] leading-relaxed text-amber-800 ring-1 ring-amber-100">
@@ -82,6 +118,7 @@ export function LoginPage() {
             </div>
           )}
         </form>
+        )}
       </div>
     </div>
   );
