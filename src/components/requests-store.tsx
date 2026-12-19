@@ -95,7 +95,7 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!hydrated || !state || !ready) return;
     if (remoteMode && !sessionId) return;
-    persistStoreState("requests", KEY, state, remoteMode);
+    persistStoreState("requests", KEY, state, remoteMode, (server, sent) => setState((cur) => (cur === sent ? server : cur)));
   }, [hydrated, state, ready, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((prev) => (prev ? fn(prev) : prev)), []);

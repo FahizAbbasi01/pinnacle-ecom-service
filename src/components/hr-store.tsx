@@ -119,7 +119,8 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const loaded = await loadStoreState<State>("hr", KEY, remoteMode);
       if (!active) return;
-      setState(loaded ? topUp(loaded, now) : freshState(now));
+      // Sample punches are only made up in sample mode – never on the live portal.
+      setState(loaded ? (remoteMode ? loaded : topUp(loaded, now)) : freshState(now));
       setHydrated(true);
     })();
     return () => { active = false; };
@@ -128,7 +129,7 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!hydrated || !state || !ready) return;
     if (remoteMode && !sessionId) return;
-    persistStoreState("hr", KEY, state, remoteMode);
+    persistStoreState("hr", KEY, state, remoteMode, (server, sent) => setState((cur) => (cur === sent ? server : cur)));
   }, [hydrated, state, ready, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);

@@ -13,12 +13,14 @@ Tick each line before real staff and customer data goes in.
 - [ ] Redeploy. Open `/api/health` – it should say Supabase is connected.
 - [ ] Never paste keys in chat, WhatsApp or email.
 
-## 2. Security (developer – must be done before real data)
-- [ ] Server only sends each person the records they are allowed to see (today `/api/state` returns whole modules).
-- [ ] Server checks permissions on every save, not only the screen.
-- [ ] Files can be downloaded only by people allowed to see that record.
-- [ ] Lock an account for 15 minutes after 5 wrong passwords; sessions expire after 12 hours.
-- [ ] Remove the demo sign-in box; everyone must change the first password `pinnacle@123`.
+## 2. Security (done – December 2026)
+- [x] The server sends each person only what they may see: other people's CNIC, address, documents, salary and bank details are removed; payroll shows only your own salary unless you have salary access; requests only the ones you are part of.
+- [x] Every save is checked on the server, change by change, against the person's permissions (e.g. staff can't edit salaries, office policy or billing settings; invoices can't be deleted; check-in only for yourself, today). Refused changes are logged as "blocked" in the Audit Log.
+- [x] Two people saving at the same time: both changes are kept (record-by-record, field-by-field merge with a version check).
+- [x] Documents can only be opened by people who may see that employee's file; uploads can't overwrite an existing file.
+- [x] 5 wrong passwords lock the account for 15 minutes.
+- [x] Sessions last 12 hours; changing a password or suspending someone signs them out everywhere.
+- [ ] Everyone changes the first password `pinnacle@123` (Super Admin sets new passwords in Roles & Access).
 
 ## 3. Company setup (Super Admin)
 - [ ] Settings → Billing: company name, NTN, address, real bank accounts (2–3), tax, terms & conditions, discount limits.

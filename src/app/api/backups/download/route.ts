@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { buildSnapshot, pkDate, readBackup } from "@/lib/backup-server";
 import { appendAudit, isSupabaseConfigured } from "@/lib/supabase-server";
-import { ensureAccessState, getSessionEmployeeId, isSuperAdminAccount } from "@/lib/server-auth";
+import { getSessionAccount, isSuperAdminAccount } from "@/lib/server-auth";
 
 /** Download the current data, or a stored backup (?key=daily/2026-12-18.json.gz). Super Admin only. */
 export async function GET(req: Request) {
   if (!isSupabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
-  const id = await getSessionEmployeeId();
-  const access = id ? await ensureAccessState() : null;
+  const who = await getSessionAccount();
+  const id = who?.account.employeeId ?? null;
+  const access = who?.access ?? null;
   if (!id || !access || !isSuperAdminAccount(access, id)) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   const key = new URL(req.url).searchParams.get("key");
   try {

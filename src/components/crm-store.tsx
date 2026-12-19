@@ -119,7 +119,7 @@ export function CRMProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!hydrated || !state || !ready) return;
     if (remoteMode && !sessionId) return;
-    persistStoreState("crm", KEY, state, remoteMode);
+    persistStoreState("crm", KEY, state, remoteMode, (server, sent) => setState((cur) => (cur === sent ? server : cur)));
   }, [hydrated, state, ready, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);

@@ -126,6 +126,8 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!hydrated || !state || !role.now || !office) return;
     if (role.remoteMode && !role.sessionId) return;
+    // Live portal: the server's monthly job makes the run; a browser only helps if the person runs payroll.
+    if (role.remoteMode && !(role.seesSalary && role.can("hrm/payroll", 2))) return;
     const today = ymd(role.now);
     if (Number(today.slice(8, 10)) < office.policy.payrollDay) return;
     const month = prevMonth(today.slice(0, 7));
@@ -137,7 +139,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!hydrated || !state || !role.ready) return;
     if (role.remoteMode && !role.sessionId) return;
-    persistStoreState("payroll", KEY, state, role.remoteMode);
+    persistStoreState("payroll", KEY, state, role.remoteMode, (server, sent) => setState((cur) => (cur === sent ? server : cur)));
   }, [hydrated, state, role.ready, role.remoteMode, role.sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);

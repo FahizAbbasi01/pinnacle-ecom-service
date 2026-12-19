@@ -169,6 +169,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const payroll = usePayroll();
   const ops = useOps();
 
+  const [saveProblem, setSaveProblem] = useState<string | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setSaveProblem((e as CustomEvent<string>).detail);
+    window.addEventListener("pinnacle:save-problem", on);
+    return () => window.removeEventListener("pinnacle:save-problem", on);
+  }, []);
   useEffect(() => { setMore(false); setQuick(false); }, [pathname]);
 
   if (!ready) {
@@ -282,6 +288,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
+        {saveProblem && (
+          <div role="alert" className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-lg items-start gap-3 rounded-xl bg-rose-600 px-4 py-3 text-sm font-medium text-white shadow-2xl print:hidden">
+            <span className="flex-1">{saveProblem}</span>
+            <button type="button" onClick={() => setSaveProblem(null)} className="font-bold opacity-80 hover:opacity-100" aria-label="Close">✕</button>
+          </div>
+        )}
         <main className="mx-auto max-w-[1400px] px-4 pb-28 pt-5 sm:px-6 sm:pt-6 lg:pb-10 print:max-w-none print:p-0">{children}</main>
       </div>
 

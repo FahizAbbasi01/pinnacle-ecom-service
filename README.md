@@ -210,6 +210,10 @@ need the Super Admin.
 - **Help & Training** (`/help`): short guides, each shown only to people who use that page.
 - **Go-live checklist**: [docs/GO-LIVE.md](docs/GO-LIVE.md).
 
+## Security on the live portal
+
+`src/lib/server-policy.ts` decides on the server what each person may see (`redact`) and change (`guard`); saves are merged with everyone else's (`merge3`) and written with a version check. Run `npx tsx scripts/policy-test.ts <recording>` for the security checks.
+
 ## Project structure
 
 ```

@@ -7,8 +7,9 @@ import {
 import { readStore, writeStore } from "./supabase-server";
 
 export const SESSION_COOKIE = "pinnacle_session";
+const pwTag = (hash: string) => crypto.createHash("sha256").update(hash).digest("base64url").slice(0, 16);
 const MASK = "********";
-const SESSION_MAX_AGE = 60 * 60 * 24 * 14; // 14 days
+export const SESSION_MAX_AGE = 60 * 60 * 12; // 12 hours – sign in again each working day
 
 export type AccessState = {
   profiles: Profile[];
@@ -41,14 +42,19 @@ export function verifyPassword(plain: string, stored: string): { ok: boolean; ne
   return { ok: plain === stored, needsUpgrade: true };
 }
 
-export function signSessionToken(employeeId: string): string {
+export function signSessionToken(employeeId: string, passwordHash = ""): string {
   const exp = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE;
-  const payload = Buffer.from(JSON.stringify({ sub: employeeId, exp })).toString("base64url");
+  // pv ties the session to the current password: changing the password signs out every other device.
+  const payload = Buffer.from(JSON.stringify({ sub: employeeId, exp, pv: pwTag(passwordHash) })).toString("base64url");
   const sig = crypto.createHmac("sha256", secretKey()).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
 export function verifySessionToken(token?: string): string | null {
+  return readSessionToken(token)?.sub ?? null;
+}
+
+function readSessionToken(token?: string): { sub: string; pv?: string } | null {
   if (!token || !token.includes(".")) return null;
   const [payload, sig] = token.split(".");
   if (!payload || !sig) return null;
@@ -57,9 +63,9 @@ export function verifySessionToken(token?: string): string | null {
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sub?: string; exp?: number };
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sub?: string; exp?: number; pv?: string };
     if (!data.sub || !data.exp || data.exp < Math.floor(Date.now() / 1000)) return null;
-    return data.sub;
+    return { sub: data.sub, pv: data.pv };
   } catch {
     return null;
   }
@@ -68,6 +74,49 @@ export function verifySessionToken(token?: string): string | null {
 export async function getSessionEmployeeId(): Promise<string | null> {
   const jar = await cookies();
   return verifySessionToken(jar.get(SESSION_COOKIE)?.value);
+}
+
+/**
+ * The signed-in person's account, checked against the database on every request:
+ * suspended accounts and sessions from before a password change are refused.
+ */
+export async function getSessionAccount(): Promise<{ access: AccessState; account: Account } | null> {
+  const jar = await cookies();
+  const t = readSessionToken(jar.get(SESSION_COOKIE)?.value);
+  if (!t) return null;
+  const access = await ensureAccessState();
+  const account = access.accounts[t.sub];
+  if (!account || account.suspended) return null;
+  if (t.pv !== pwTag(account.password)) return null;
+  return { access, account };
+}
+
+/* Lock an account for 15 minutes after 5 wrong passwords in a row. */
+const LOCK_AFTER = 5;
+const LOCK_MINUTES = 15;
+type AuthState = { fails: Record<string, { n: number; until?: number }> };
+
+export async function lockedUntil(employeeId: string): Promise<number | null> {
+  const s = await readStore<AuthState>("system_auth");
+  const until = s?.fails?.[employeeId]?.until;
+  return until && until > Date.now() ? until : null;
+}
+
+export async function recordLoginResult(employeeId: string, ok: boolean): Promise<{ locked: boolean }> {
+  const s = (await readStore<AuthState>("system_auth")) ?? { fails: {} };
+  const fails = { ...(s.fails ?? {}) };
+  if (ok) {
+    if (!fails[employeeId]) return { locked: false };
+    delete fails[employeeId];
+    await writeStore("system_auth", { fails }, "system");
+    return { locked: false };
+  }
+  const cur = fails[employeeId] && !(fails[employeeId].until && fails[employeeId].until! < Date.now()) ? fails[employeeId] : { n: 0 };
+  const n = cur.n + 1;
+  const locked = n >= LOCK_AFTER;
+  fails[employeeId] = locked ? { n: 0, until: Date.now() + LOCK_MINUTES * 60_000 } : { n };
+  await writeStore("system_auth", { fails }, "system");
+  return { locked };
 }
 
 export function sanitizeAccessState(state: AccessState): AccessState {
@@ -130,7 +179,6 @@ export function resetEmailFor(acc: Account): string | null {
 }
 
 const RESET_MINUTES = 30;
-const pwTag = (hash: string) => crypto.createHash("sha256").update(hash).digest("base64url").slice(0, 16);
 
 /** One-time reset link token: expires in 30 minutes and stops working once the password changes. */
 export function signResetToken(acc: Account): string {

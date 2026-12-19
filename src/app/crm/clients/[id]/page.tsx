@@ -45,12 +45,12 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
     return <Card><div className="flex flex-col items-center py-12 text-sm text-slate-600"><Lock className="mb-2 text-slate-300" />This client isn&apos;t linked to your work.</div></Card>;
   }
 
-  const key = c.businessName.toLowerCase();
-  const leads = crm.leads.filter((l) => l.clientId === c.id || (key && l.businessName.toLowerCase() === key));
+  const key = (c.businessName ?? "").toLowerCase();
+  const leads = crm.leads.filter((l) => l.clientId === c.id || (key && (l.businessName ?? "").toLowerCase() === key));
   const tickets = crm.tickets.filter((t) => t.clientId === c.id);
   const comms = [
-    ...crm.calls.filter((x) => x.phone === c.phone || (key && x.clientName.toLowerCase().includes(key))).map((x) => ({ kind: `${x.type} call`, ...x })),
-    ...crm.chats.filter((x) => x.phone === c.phone || (key && x.clientName.toLowerCase().includes(key))).map((x) => ({ kind: x.channel, ...x })),
+    ...crm.calls.filter((x) => x.phone === c.phone || (key && (x.clientName ?? "").toLowerCase().includes(key))).map((x) => ({ kind: `${x.type} call`, ...x })),
+    ...crm.chats.filter((x) => x.phone === c.phone || (key && (x.clientName ?? "").toLowerCase().includes(key))).map((x) => ({ kind: x.channel, ...x })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
 
   return (

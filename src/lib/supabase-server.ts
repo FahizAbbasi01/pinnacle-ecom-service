@@ -31,6 +31,31 @@ export async function readStore<T>(key: string): Promise<T | null> {
   return (data?.data as T | undefined) ?? null;
 }
 
+/** Read a store together with its version (last saved time), for safe compare-and-save. */
+export async function readStoreVersioned<T>(key: string): Promise<{ data: T | null; version: string | null }> {
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb.from("portal_state").select("data, updated_at").eq("key", key).maybeSingle();
+  if (error) throw error;
+  return { data: (data?.data as T | undefined) ?? null, version: (data?.updated_at as string | undefined) ?? null };
+}
+
+/**
+ * Save only if nobody else saved since `version` was read. Returns false when someone else was faster
+ * (the caller then reads again, merges again and retries).
+ */
+export async function writeStoreIf<T>(key: string, data: T, version: string | null, updatedBy?: string): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  const row = { key, data, updated_by: updatedBy ?? null, updated_at: new Date().toISOString() };
+  if (version === null) {
+    const { error } = await sb.from("portal_state").insert(row);
+    if (error) { if ((error as { code?: string }).code === "23505") return false; throw error; }
+    return true;
+  }
+  const { data: done, error } = await sb.from("portal_state").update(row).eq("key", key).eq("updated_at", version).select("key");
+  if (error) throw error;
+  return (done ?? []).length > 0;
+}
+
 export async function writeStore<T>(key: string, data: T, updatedBy?: string): Promise<void> {
   const sb = getSupabaseAdmin();
   const { error } = await sb.from("portal_state").upsert(

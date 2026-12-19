@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase-server";
-import { ensureAccessState, getSessionEmployeeId } from "@/lib/server-auth";
+import { getSessionAccount } from "@/lib/server-auth";
+import { rememberUpload } from "@/lib/file-access";
 
 const BUCKET = "portal-files";
 const MAX_BYTES = 1.1 * 1024 * 1024; // 1 MB per file (see src/lib/upload-limits.ts)
@@ -10,15 +11,11 @@ export async function POST(req: Request) {
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
   }
-  const employeeId = await getSessionEmployeeId();
-  if (!employeeId) {
+  const who = await getSessionAccount();
+  if (!who) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
-  const access = await ensureAccessState();
-  const acc = access.accounts[employeeId];
-  if (!acc || acc.suspended) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  }
+  const employeeId = who.account.employeeId;
   try {
     const form = await req.formData();
     const id = String(form.get("id") ?? "");
@@ -31,11 +28,13 @@ export async function POST(req: Request) {
     }
     const buf = Buffer.from(await file.arrayBuffer());
     const sb = getSupabaseAdmin();
+    // Never overwrite an existing file (someone could replace another person's document).
     const { error } = await sb.storage.from(BUCKET).upload(id, buf, {
       contentType: file.type || "application/octet-stream",
-      upsert: true,
+      upsert: false,
     });
     if (error) throw error;
+    await rememberUpload(id, employeeId);
     return NextResponse.json({ ok: true, id });
   } catch {
     return NextResponse.json({ error: "Failed to upload file." }, { status: 500 });

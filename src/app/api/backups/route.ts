@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { backupStatus, runBackup } from "@/lib/backup-server";
 import { appendAudit, isSupabaseConfigured } from "@/lib/supabase-server";
-import { ensureAccessState, getSessionEmployeeId, isSuperAdminAccount } from "@/lib/server-auth";
+import { getSessionAccount, isSuperAdminAccount } from "@/lib/server-auth";
 
 async function superAdmin(): Promise<string | null> {
   if (!isSupabaseConfigured()) return null;
-  const id = await getSessionEmployeeId();
-  if (!id) return null;
-  const access = await ensureAccessState();
+  const who = await getSessionAccount();
+  if (!who) return null;
+  const id = who.account.employeeId;
+  const access = who.access;
   return isSuperAdminAccount(access, id) ? id : null;
 }
 

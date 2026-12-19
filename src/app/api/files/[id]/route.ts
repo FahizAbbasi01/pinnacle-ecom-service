@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase-server";
-import { ensureAccessState, getSessionEmployeeId } from "@/lib/server-auth";
+import { getSessionAccount } from "@/lib/server-auth";
+import { mayOpenFile } from "@/lib/file-access";
 
 const BUCKET = "portal-files";
 const SAFE_ID = /^[A-Za-z0-9._-]+$/;
@@ -9,18 +10,16 @@ export async function GET(_: Request, context: { params: Promise<{ id: string }>
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
   }
-  const employeeId = await getSessionEmployeeId();
-  if (!employeeId) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  }
-  const access = await ensureAccessState();
-  const acc = access.accounts[employeeId];
-  if (!acc || acc.suspended) {
+  const who = await getSessionAccount();
+  if (!who) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
   const { id } = await context.params;
   if (!SAFE_ID.test(id)) {
     return NextResponse.json({ error: "Invalid file id." }, { status: 400 });
+  }
+  if (!(await mayOpenFile(id, who.account, who.access.profiles, false))) {
+    return NextResponse.json({ error: "You don't have access to this file." }, { status: 403 });
   }
   try {
     const sb = getSupabaseAdmin();
@@ -45,18 +44,16 @@ export async function DELETE(_: Request, context: { params: Promise<{ id: string
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
   }
-  const employeeId = await getSessionEmployeeId();
-  if (!employeeId) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  }
-  const access = await ensureAccessState();
-  const acc = access.accounts[employeeId];
-  if (!acc || acc.suspended) {
+  const who = await getSessionAccount();
+  if (!who) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
   const { id } = await context.params;
   if (!SAFE_ID.test(id)) {
     return NextResponse.json({ error: "Invalid file id." }, { status: 400 });
+  }
+  if (!(await mayOpenFile(id, who.account, who.access.profiles, true))) {
+    return NextResponse.json({ error: "You don't have access to this file." }, { status: 403 });
   }
   try {
     const sb = getSupabaseAdmin();

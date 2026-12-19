@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase-server";
-import { ensureAccessState, getSessionEmployeeId, isSuperAdminAccount } from "@/lib/server-auth";
+import { getSessionAccount, isSuperAdminAccount } from "@/lib/server-auth";
 
 /** Audit log, newest first (Super Admin only). ?area=&actor=&q=&before=<id> */
 export async function GET(req: Request) {
   if (!isSupabaseConfigured()) return NextResponse.json({ remote: false, rows: [] });
-  const id = await getSessionEmployeeId();
-  const access = id ? await ensureAccessState() : null;
+  const who = await getSessionAccount();
+  const id = who?.account.employeeId ?? null;
+  const access = who?.access ?? null;
   if (!id || !access || !isSuperAdminAccount(access, id)) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   const u = new URL(req.url).searchParams;
   let q = getSupabaseAdmin().from("portal_audit_logs").select("*").order("id", { ascending: false }).limit(200);

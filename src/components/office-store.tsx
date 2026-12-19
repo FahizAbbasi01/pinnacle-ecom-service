@@ -112,7 +112,7 @@ export function OfficeProvider({ children }: { children: React.ReactNode }) {
     if (!hydrated || !state || !ready) return;
     applyPolicy(state.policy);
     if (remoteMode && !sessionId) return;
-    persistStoreState("office", KEY, state, remoteMode);
+    persistStoreState("office", KEY, state, remoteMode, (server, sent) => setState((cur) => (cur === sent ? server : cur)));
   }, [hydrated, state, ready, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
