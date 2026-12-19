@@ -55,6 +55,8 @@ export async function PUT(req: Request, context: Ctx) {
     if (store === "access") {
       if (!isSuperAdminAccount(access, viewer.id)) return NextResponse.json({ error: "Only the Super Admin can change roles and passwords." }, { status: 403 });
       const next = mergeAndHashPasswords(body.data as AccessState, access);
+      const me = next.accounts[viewer.id];
+      if (!me || me.profileId !== "superadmin" || me.suspended) return NextResponse.json({ error: "You can't remove your own Super Admin access. Ask another Super Admin." }, { status: 403 });
       await writeStore("access", next, viewer.id);
       await appendAudit(viewer.id, "access", "update", "Updated roles or account settings", { ip: ipOf(req) });
       return NextResponse.json({ ok: true });
