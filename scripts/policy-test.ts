@@ -155,5 +155,22 @@ check("Super Admin can approve it: " + r.err, !r.err);
   check("second one got the next free ID", m.value.employees.find((e: any) => e.name === "Hassan")?.id === "E100");
 }
 
+// ── Only the Super Admin may delete records; invoices never ──
+{
+  const saId = Object.keys(accounts).find((id) => accounts[id].profileId === "superadmin")!;
+  const adminId = Object.keys(accounts).find((id) => accounts[id].profileId === "admin")!;
+  const leadDel = [{ key: "leads", id: "L1", action: "delete" as const, fields: [], before: { id: "L1" } }];
+  check("admin cannot delete a lead", !!guard("crm", leadDel, V(adminId), { today }));
+  check("super admin can delete a lead", !guard("crm", leadDel, V(saId), { today }));
+  const vDel = [{ key: "vouchers", id: "PV-1", action: "delete" as const, fields: [], before: { code: "PV-1" } }];
+  check("admin cannot delete a voucher", !!guard("billing", vDel, V(adminId), { today }));
+  check("super admin can delete a voucher", !guard("billing", vDel, V(saId), { today }));
+  const invDel = [{ key: "docs", id: "INV-1", action: "delete" as const, fields: [], before: { kind: "invoice" } }];
+  check("invoices can't be deleted even by super admin", !!guard("billing", invDel, V(saId), { today }));
+  const empDel = [{ key: "employees", id: "E09", action: "delete" as const, fields: [], before: { id: "E09" } }];
+  check("admin cannot delete an employee", !!guard("hr", empDel, V(adminId), { today }));
+  check("super admin can delete an employee", !guard("hr", empDel, V(saId), { today }));
+}
+
 console.log({ ok, bad });
 process.exit(bad ? 1 : 0);

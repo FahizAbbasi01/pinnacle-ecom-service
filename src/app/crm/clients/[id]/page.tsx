@@ -28,7 +28,7 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
   const { id } = use(params);
   const crm = useCRM();
   const actor = useActor();
-  const { nameOf, can } = actor;
+  const { nameOf, can, isSA } = actor;
   const canEdit = can("crm/clients", 2);
   const isFull = can("crm/clients", 3);
   const router = useRouter();
@@ -74,7 +74,7 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
           {isFull && <>
             <Button variant="secondary" onClick={() => crm.archiveClient(c.id, !c.archived)}>{c.archived ? <><ArchiveRestore size={14} /> Restore</> : <><Archive size={14} /> Archive</>}</Button>
             <Button variant="secondary" onClick={() => setMerging(true)}><GitMerge size={14} /> Merge</Button>
-            <Button variant="secondary" className="!text-rose-600" onClick={() => setDeleting(true)}><Trash2 size={14} /> Delete</Button>
+            {isSA && <Button variant="secondary" className="!text-rose-600" onClick={() => setDeleting(true)}><Trash2 size={14} /> Delete</Button>}
           </>}
         </div>
       </div>

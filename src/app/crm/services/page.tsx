@@ -20,7 +20,7 @@ export default function ServicesPage() {
   const office = useOffice();
   const hr = useHR();
   const billing = useBilling();
-  const { can, nameOf } = useActor();
+  const { can, nameOf, isSA } = useActor();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [edit, setEdit] = useState<Draft | null>(null);
@@ -77,7 +77,7 @@ export default function ServicesPage() {
                   {canEdit && (
                     <div className="flex gap-1 print:hidden">
                       <button className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-navy-50 hover:text-brand-600" aria-label={`Edit ${x.name}`} onClick={() => { setTried(false); setEdit({ ...x }); }}><Pencil size={15} /></button>
-                      <button className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label={`Remove ${x.name}`} onClick={() => setDel(x)}><Trash2 size={15} /></button>
+                      {isSA && <button className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label={`Remove ${x.name}`} onClick={() => setDel(x)}><Trash2 size={15} /></button>}
                     </div>
                   )}
                 </li>

@@ -148,6 +148,8 @@ type Ctx = {
   findVoucher: (code: string) => Voucher | undefined;
   createVoucher: (v: Omit<Voucher, "code" | "createdAt" | "status">) => string;
   cancelVoucher: (code: string) => void;
+  /** Super Admin only: delete a voucher (kept in the audit history). */
+  deleteVoucher: (code: string) => void;
   postNotice: (n: Omit<Notice, "id" | "at">) => void;
   updateNotice: (id: string, patch: Partial<Notice>) => void;
   deleteNotice: (id: string) => void;
@@ -349,6 +351,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
         return code;
       },
       cancelVoucher: (code) => update((st) => ({ ...st, vouchers: st.vouchers.map((v) => (v.code === code && v.status === "active" ? { ...v, status: "cancelled" as const } : v)) })),
+      deleteVoucher: (code) => update((st) => ({ ...st, vouchers: st.vouchers.filter((v) => v.code !== code) })),
       postNotice: (n) => {
         const id = `N${s.seq.NT}`;
         update((st) => ({ ...st, notices: [{ ...n, id, at: nowDt() }, ...st.notices], seq: { ...st.seq, NT: st.seq.NT + 1 } }));

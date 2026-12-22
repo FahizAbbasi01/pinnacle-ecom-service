@@ -13,8 +13,9 @@ import { fmtDt, ymd } from "@/lib/dates";
 export default function NoticesPage() {
   const b = useBilling();
   const { now } = useRole();
-  const { me, nameOf, can } = useActor();
+  const { me, nameOf, can, isSA } = useActor();
   const [d, setD] = useState<{ title: string; body: string; pinned: boolean; important: boolean; tried: boolean } | null>(null);
+  const [delNotice, setDelNotice] = useState<{ id: string; title: string } | null>(null);
   const canPost = can("notices", 2);
   useQueryAction("new", () => canPost && setD({ title: "", body: "", pinned: false, important: false, tried: false }));
   if (!b || !now) return <Loading />;
@@ -43,7 +44,7 @@ export default function NoticesPage() {
                 {canPost && (
                   <div className="flex gap-1 print:hidden">
                     <button className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-navy-50" aria-label={n.pinned ? "Unpin" : "Pin"} onClick={() => b.updateNotice(n.id, { pinned: !n.pinned })}>{n.pinned ? <PinOff size={15} /> : <Pin size={15} />}</button>
-                    {(n.byId === me || can("notices", 3)) && <button className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Remove notice" onClick={() => b.deleteNotice(n.id)}><Trash2 size={15} /></button>}
+                    {isSA && <button className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Remove notice" onClick={() => setDelNotice({ id: n.id, title: n.title })}><Trash2 size={15} /></button>}
                   </div>
                 )}
               </div>
@@ -69,6 +70,15 @@ export default function NoticesPage() {
             </div>
             <p className="text-xs text-slate-500">Everyone gets a notification in their bell.</p>
           </div>
+        </Modal>
+      )}
+
+      {delNotice && (
+        <Modal title="Delete this notice?" onClose={() => setDelNotice(null)} footer={<>
+          <Button variant="secondary" onClick={() => setDelNotice(null)}>Cancel</Button>
+          <Button variant="danger" onClick={() => { b.deleteNotice(delNotice.id); setDelNotice(null); }}>Delete notice</Button>
+        </>}>
+          <p className="text-[13px] text-slate-600">“{delNotice.title}” will be removed. It is kept in the audit history (Settings → Activity &amp; Audit) with your name and the date.</p>
         </Modal>
       )}
     </>

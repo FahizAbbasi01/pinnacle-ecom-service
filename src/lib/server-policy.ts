@@ -251,6 +251,8 @@ const PERSONAL_FIELDS = new Set<string>([...PERSONAL, "documents"]);
 
 /** Returns a reason when any change is not allowed, otherwise null. */
 export function guard(store: string, changes: Change[], v: Viewer, opts: { today: string; current?: AnyState } = { today: "" }): string | null {
+  // Invoices and quotations can never be deleted – not even by the Super Admin.
+  for (const c of changes) if (c.action === "delete" && RULES[store]?.[c.key]?.noDelete) return `Invoices and quotations can't be deleted`;
   if (v.isSA) return null;
   for (const c of changes) {
     const key = c.key;
@@ -269,6 +271,7 @@ export function guard(store: string, changes: Change[], v: Viewer, opts: { today
         return `Not allowed to change notifications (${label})`;
       }
       if (key === "policy" && lvl(v, "settings/policy") >= 2) continue;
+      if (key === "services" && c.action === "delete") return `Only the Super Admin can delete a service.`;
       if (key === "services" && lvl(v, "crm/services") >= 2) continue;
       if (key === "log" && c.action === "create" && (lvl(v, "settings/policy") >= 2 || lvl(v, "crm/services") >= 2 || lvl(v, "settings/billing") >= 2)) continue;
       return `Not allowed: ${label}`;
@@ -285,7 +288,7 @@ export function guard(store: string, changes: Change[], v: Viewer, opts: { today
     if (store === "hr") {
       if (key === "employees") {
         if (c.action === "create") { if (lvl(v, "hrm/employees") >= 2) continue; return `Not allowed to add employees`; }
-        if (c.action === "delete") { if (lvl(v, "hrm/employees") >= 3) continue; return `Not allowed to delete employees`; }
+        if (c.action === "delete") return `Only the Super Admin can delete an employee.`;
         const emp = (c.before ?? {}) as Obj;
         const self = emp.id === v.id;
         if (c.fields.some((f) => f === "salaryLocked") && !v.isSA) return "Only the Super Admin can lock or unlock a salary";
@@ -331,7 +334,8 @@ export function guard(store: string, changes: Change[], v: Viewer, opts: { today
       return "Not allowed to change payroll";
     }
     if (rule.settings) { if (L >= 3 || (L >= 2 && store !== "ops")) continue; return `Not allowed to change settings (${label})`; }
-    if (c.action === "delete") { if (!rule.noDelete && L >= 3) continue; return rule.noDelete ? `Invoices and quotations can't be deleted` : `Not allowed to delete (${label})`; }
+    // Only the Super Admin may delete records (the Super Admin already returned null at the top of guard).
+    if (c.action === "delete") return rule.noDelete ? `Invoices and quotations can't be deleted` : `Only the Super Admin can delete records.`;
     if (c.action === "create") { if (L >= 2 || (rule.selfCreate && L >= 1 && mineNow) || (L >= 1 && mineNow)) continue; return `Not allowed to add (${label})`; }
     if (L >= 2 || (L >= 1 && mineNow)) continue;
     return `Not allowed to change (${label})`;

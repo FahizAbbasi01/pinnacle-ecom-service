@@ -14,8 +14,9 @@ type View = "open" | "due" | "overdue" | "targets" | "completed" | "all";
 
 export default function TasksPage() {
   const ops = useOps();
-  const { me, myDept, nameOf, employees, can, scope, inScope } = useActor();
+  const { me, myDept, nameOf, employees, can, scope, inScope, isSA } = useActor();
   const [view, setView] = useState<View>("open");
+  const [confirmDelTask, setConfirmDelTask] = useState(false);
   const [q, setQ] = useState("");
   const [prio, setPrio] = useState("");
   const [who, setWho] = useState("");
@@ -265,13 +266,21 @@ export default function TasksPage() {
 
       {selected && (
         <Modal wide title={`${selected.id} · ${selected.title}`} onClose={() => setSelectedId(null)} footer={<>
-          {isFull && (
-            <Button variant="danger" className="mr-auto" onClick={() => { ops.deleteTask(selected.id); setSelectedId(null); }}>
+          {isFull && isSA && (
+            <Button variant="danger" className="mr-auto" onClick={() => setConfirmDelTask(true)}>
               <Trash2 size={14} /> Delete
             </Button>
           )}
           <Button variant="secondary" onClick={() => setSelectedId(null)}>Close</Button>
         </>}>
+          {confirmDelTask && (
+            <Modal title="Delete this task?" onClose={() => setConfirmDelTask(false)} footer={<>
+              <Button variant="secondary" onClick={() => setConfirmDelTask(false)}>Cancel</Button>
+              <Button variant="danger" onClick={() => { ops.deleteTask(selected.id); setConfirmDelTask(false); setSelectedId(null); }}>Delete task</Button>
+            </>}>
+              <p className="text-[13px] text-slate-600">Task <b>{selected.id}</b> will be removed from active tasks. It is kept in the audit history (Settings → Activity &amp; Audit) with your name and the date. This can&apos;t be undone here.</p>
+            </Modal>
+          )}
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               {selected.kind === "target" && <Badge color="brand">Target</Badge>}

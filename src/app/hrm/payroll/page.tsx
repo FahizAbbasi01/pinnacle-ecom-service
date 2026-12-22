@@ -288,7 +288,7 @@ function EditSalary({ month, employeeId, onClose }: { month: string; employeeId:
                 <span className="min-w-0 flex-1 truncate">{i.label}</span>
                 <span className="tabular font-semibold">{pkr(i.amount)}</span>
                 <button className="text-slate-400 hover:text-brand-600" aria-label={`Edit ${i.label}`} onClick={() => setEditItem({ id: i.id, code: i.code, label: i.label, amount: i.amount })}><Pencil size={13} /></button>
-                <button className="text-slate-400 hover:text-rose-600" aria-label={`Remove ${i.label}`} onClick={() => p.removeItem(i.id)}><Trash2 size={14} /></button>
+                {isSA && <button className="text-slate-400 hover:text-rose-600" aria-label={`Remove ${i.label}`} onClick={() => p.removeItem(i.id)}><Trash2 size={14} /></button>}
               </li>
             ))}
           </ul>

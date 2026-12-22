@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgePercent, CheckCircle2, Copy, Lock, MessageCircle, Plus, Search, XCircle } from "lucide-react";
+import { BadgePercent, CheckCircle2, Copy, Lock, MessageCircle, Plus, Search, Trash2, XCircle } from "lucide-react";
 import { useBilling } from "@/components/billing-store";
 import { useCRM } from "@/components/crm-store";
 import { useBillingActor } from "@/components/billing/common";
@@ -23,7 +23,9 @@ type Draft = { clientId: string; customerName: string; phone: string; type: "per
 export default function VouchersPage() {
   const b = useBilling();
   const crm = useCRM();
-  const { now } = useRole();
+  const { now, role } = useRole();
+  const isSA = role === "superadmin";
+  const [del, setDel] = useState<Voucher | null>(null);
   const a = useBillingActor();
   const [view, setView] = useState<VoucherStatus | "all">("active");
   const [q, setQ] = useState("");
@@ -109,6 +111,12 @@ export default function VouchersPage() {
                     <div className="flex gap-1 print:hidden">
                       <a href={`${waLink(v.phone)}?text=${encodeURIComponent(msg(v))}`} target="_blank" rel="noreferrer" className="grid h-9 w-9 place-items-center rounded-full text-emerald-600 hover:bg-emerald-50" aria-label="Send on WhatsApp"><MessageCircle size={16} /></a>
                       {a.can("crm/vouchers", 3) && <button className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label={`Cancel ${v.code}`} onClick={() => b.cancelVoucher(v.code)}><XCircle size={16} /></button>}
+                      {isSA && <button className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label={`Delete ${v.code}`} onClick={() => setDel(v)}><Trash2 size={16} /></button>}
+                    </div>
+                  )}
+                  {st !== "active" && isSA && (
+                    <div className="flex gap-1 print:hidden">
+                      <button className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label={`Delete ${v.code}`} onClick={() => setDel(v)}><Trash2 size={16} /></button>
                     </div>
                   )}
                 </li>
@@ -140,6 +148,15 @@ export default function VouchersPage() {
             <Field label="Valid until *" error={tried ? errs.validUntil : ""}><Input type="date" min={today} value={d.validUntil} onChange={(e) => setD({ ...d, validUntil: e.target.value })} /></Field>
           </div>
           <p className="mt-3 text-xs text-slate-500">Each voucher gets its own code and can be used only once – even if the invoice is not paid.</p>
+        </Modal>
+      )}
+
+      {del && (
+        <Modal title="Delete this voucher?" onClose={() => setDel(null)} footer={<>
+          <Button variant="secondary" onClick={() => setDel(null)}>Cancel</Button>
+          <Button variant="danger" onClick={() => { b.deleteVoucher(del.code); setDel(null); }}>Delete voucher</Button>
+        </>}>
+          <p className="text-[13px] text-slate-600">Voucher <b className="tabular">{del.code}</b> for {del.customerName} ({del.phone}) will be removed from the active list. It is kept in the audit history (Settings → Activity &amp; Audit) with your name and the date, for Super Admin reference. This can&apos;t be undone here.</p>
         </Modal>
       )}
 

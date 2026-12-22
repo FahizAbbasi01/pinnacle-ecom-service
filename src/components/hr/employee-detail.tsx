@@ -97,7 +97,7 @@ export function EmployeeDetail({ id, self = false }: { id: string; self?: boolea
         <div className="flex gap-2">
           {self && <Button variant="secondary" onClick={() => setChangeOpen(true)}><Send size={14} /> Request a change</Button>}
           {canEdit && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil size={14} /> Edit</Button>}
-          {isFull && isOwner && !self && accounts[e.id]?.profileId !== "superadmin" && <Button variant="secondary" className="!text-rose-600" onClick={() => setConfirmDelete(true)}><Trash2 size={14} /> Delete</Button>}
+          {role === "superadmin" && isOwner && !self && accounts[e.id]?.profileId !== "superadmin" && <Button variant="secondary" className="!text-rose-600" onClick={() => setConfirmDelete(true)}><Trash2 size={14} /> Delete</Button>}
         </div>
       </div>
 
