@@ -175,7 +175,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
       const basic = later?.oldSalary ?? e.basicSalary;
       const sal = calcSalary({
         employeeId: e.id, basic, year: y, month0: m - 1, upTo, policy: office.policy, holidays,
-        punchIn: (d) => hr.punchOf(e.id, d)?.checkIn, status: (d) => hr.statusOf(e.id, d),
+        punchIn: (d) => hr.punchOf(e.id, d)?.checkIn, punchOut: (d) => hr.punchOf(e.id, d)?.checkOut, status: (d) => hr.statusOf(e.id, d), shortLeave: (d) => hr.shortLeaveOn(e.id, d),
       });
       const days = { working: sal.workingDays, present: 0, late: 0, absent: 0, leave: 0 };
       for (const d of monthDays(y, m - 1)) {

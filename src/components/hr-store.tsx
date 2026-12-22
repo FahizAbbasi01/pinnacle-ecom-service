@@ -46,6 +46,8 @@ type Ctx = State & {
   nameOf: (id: string) => string;
   punchOf: (id: string, date: string) => Punch | undefined;
   statusOf: (id: string, date: string) => DayStatus;
+  /** True if the employee has an approved Short Leave covering this date. */
+  shortLeaveOn: (id: string, date: string) => boolean;
   leaveUsed: (id: string, type: Exclude<LeaveType, "Short Leave">, year: number) => number;
   saveEmployee: (p: EmployeeProfile) => void;
   addEmployee: (p: Omit<EmployeeProfile, "id">) => string;
@@ -200,6 +202,7 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
       nameOf: (id) => employee(id)?.name ?? id,
       punchOf,
       statusOf,
+      shortLeaveOn: (id, date) => s.leaves.some((l) => l.employeeId === id && l.type === "Short Leave" && l.stage === "approved" && l.from <= date && l.to >= date),
       leaveUsed,
       saveEmployee: (p) => update((st) => ({ ...st, employees: st.employees.map((e) => (e.id === p.id ? p : e)) })),
       addEmployee: (p) => {

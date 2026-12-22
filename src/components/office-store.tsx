@@ -33,6 +33,15 @@ export function defaultPolicy(today: string): Policy {
       ],
       halfDayAfter: 120,
     },
+    early: {
+      basis: "day",
+      slabs: [
+        { from: 16, to: 30, percent: 10 },
+        { from: 31, to: 60, percent: 25 },
+        { from: 61, to: 120, percent: 40 },
+      ],
+      halfDayAfter: 120,
+    },
     absentDays: 1,
     leave: { Casual: 10, Sick: 8, Annual: 14, shortPerMonth: 2 },
     payrollDay: 10,
@@ -101,6 +110,8 @@ export function OfficeProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       // Payroll update: retention is now 15% of gross salary by default.
       if (s && s.policy.startDate === undefined) s = { ...s, policy: { ...s.policy, startDate: "" } };
+      // Early check-out rule added later: start it from the existing late-coming rule so it works right away.
+      if (s && !s.policy.early) s = { ...s, policy: { ...s.policy, early: { basis: s.policy.late.basis, slabs: s.policy.late.slabs.map((x) => ({ ...x })), halfDayAfter: s.policy.late.halfDayAfter } } };
       if (s && !s.policy.retentionOfGross) s = { ...s, policy: { ...s.policy, retentionPercent: 15, retentionOfGross: true } };
       const st = s ?? (remoteMode && emptyStart ? (() => { const f = fresh(now); return { ...f, services: [], policy: { ...f.policy, startDate: "2026-12-01" } }; })() : fresh(now));
       applyPolicy(st.policy);

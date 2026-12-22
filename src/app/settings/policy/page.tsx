@@ -35,6 +35,14 @@ function validate(p: Policy): Record<string, string> {
   });
   if (slabs.length && slabs[0].from <= p.graceMinutes) e.slabs = `The first row should start after the grace time (${p.graceMinutes} min)`;
   if (p.late.halfDayAfter < 0) e.halfDay = "Can't be negative";
+  const eslabs = [...(p.early?.slabs ?? [])].sort((a, b) => a.from - b.from);
+  eslabs.forEach((s, i) => {
+    if (s.from < 1 || s.to < s.from) e.eslabs = "Each row: “from” must be 1 or more and “to” must not be smaller than “from”";
+    else if (s.percent < 0 || s.percent > 100) e.eslabs = "Percent must be between 0 and 100";
+    else if (i > 0 && s.from <= eslabs[i - 1].to) e.eslabs = "Rows overlap – the same minute can't be in two rows";
+  });
+  if (eslabs.length && eslabs[0].from <= p.graceMinutes) e.eslabs = `The first row should start after the grace time (${p.graceMinutes} min)`;
+  if ((p.early?.halfDayAfter ?? 0) < 0) e.ehalfDay = "Can't be negative";
   if (p.absentDays < 0 || p.absentDays > 3) e.absent = "Between 0 and 3 days";
   for (const k of ["Casual", "Sick", "Annual"] as const) if (p.leave[k] < 0 || p.leave[k] > 60) e[`leave${k}`] = "0 – 60 days";
   if (p.leave.shortPerMonth < 0 || p.leave.shortPerMonth > 10) e.short = "0 – 10";
@@ -55,6 +63,7 @@ function describeChanges(a: Policy, b: Policy, nameOf: (id: string) => string): 
   ch("Grace time (min)", a.graceMinutes, b.graceMinutes);
   ch("Working days", a.workingDays.map((d) => DAY_NAMES[d]).join(" "), b.workingDays.map((d) => DAY_NAMES[d]).join(" "));
   if (JSON.stringify(a.late) !== JSON.stringify(b.late)) out.push(`Late rule: ${b.late.slabs.map((s) => `${s.from}–${s.to} min ${s.percent}%`).join(", ")} of ${b.late.basis === "day" ? "day's" : "monthly"} salary; half day after ${b.late.halfDayAfter || "—"} min`);
+  if (JSON.stringify(a.early) !== JSON.stringify(b.early)) out.push(`Early check-out rule: ${(b.early?.slabs ?? []).map((s) => `${s.from}–${s.to} min ${s.percent}%`).join(", ") || "—"} of ${b.early?.basis === "day" ? "day's" : "monthly"} salary; half day after ${b.early?.halfDayAfter || "—"} min`);
   ch("Absent deduction (days)", a.absentDays, b.absentDays);
   ch("Casual leave", a.leave.Casual, b.leave.Casual);
   ch("Sick leave", a.leave.Sick, b.leave.Sick);
@@ -117,6 +126,8 @@ export default function PolicyPage() {
 
   const slabs = p.late.slabs;
   const setSlab = (i: number, patch: Partial<LateSlab>) => set({ late: { ...p.late, slabs: slabs.map((s, j) => (j === i ? { ...s, ...patch } : s)) } });
+  const eslabs = p.early?.slabs ?? [];
+  const setESlab = (i: number, patch: Partial<LateSlab>) => set({ early: { ...p.early, slabs: eslabs.map((s, j) => (j === i ? { ...s, ...patch } : s)) } });
   const misc = p.misc[person] ?? [];
   const setMisc = (items: MiscItem[]) => { const m = { ...p.misc }; if (items.length) m[person] = items; else delete m[person]; set({ misc: m }); };
 
@@ -129,7 +140,7 @@ export default function PolicyPage() {
     : 0;
   const sal = pe ? calcSalary({
     employeeId: pe.id, basic: pe.basicSalary, benefits: previewBenefits, year: now.getFullYear(), month0: now.getMonth(), upTo: hr.today, policy: p,
-    holidays: hr.holidays.map((h) => h.date), punchIn: (d) => hr.punchOf(pe.id, d)?.checkIn, status: (d) => hr.statusOf(pe.id, d),
+    holidays: hr.holidays.map((h) => h.date), punchIn: (d) => hr.punchOf(pe.id, d)?.checkIn, punchOut: (d) => hr.punchOf(pe.id, d)?.checkOut, status: (d) => hr.statusOf(pe.id, d), shortLeave: (d) => hr.shortLeaveOn(pe.id, d),
   }) : null;
 
   return (
@@ -212,6 +223,38 @@ export default function PolicyPage() {
               Example: start 9:00, grace 15 min. Coming at 9:20 is 20 minutes late, so the row “16 to 30” applies.
               For someone who is late again and again, set a <b>fixed fine</b> instead in the Per-employee tab.
             </p>
+          </Card>
+
+          <Card title="Early check-out – % deduction">
+            <p className="mb-3 text-xs text-slate-500">Deducts when someone leaves before the shift ends ({p.shiftEnd}) without an approved short leave. Works the same way as late coming.</p>
+            <div className="mb-3 grid grid-cols-2 gap-3">
+              <Field label="% is taken from">
+                <Select value={p.early?.basis ?? "day"} onChange={(e) => set({ early: { ...p.early, basis: e.target.value as "day" | "month" } })}
+                  options={[{ value: "day", label: "One day's salary" }, { value: "month", label: "Monthly salary" }]} />
+              </Field>
+              <Field label="Half day if earlier than (min)" error={errors.ehalfDay} hint="0 = off"><Input type="number" min={0} value={p.early?.halfDayAfter ?? 0} onChange={(e) => set({ early: { ...p.early, halfDayAfter: num(e.target.value) } })} /></Field>
+            </div>
+            <div className="text-xs font-semibold text-navy-700/80">Minutes left before shift end → deduction</div>
+            <div className="mt-2 space-y-2">
+              {eslabs.map((s, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <Input type="number" min={1} value={s.from} onChange={(e) => setESlab(i, { from: num(e.target.value) })} className="!w-20" aria-label="From minutes" />
+                  <span className="text-xs text-slate-500">to</span>
+                  <Input type="number" min={1} value={s.to} onChange={(e) => setESlab(i, { to: num(e.target.value) })} className="!w-20" aria-label="To minutes" />
+                  <span className="text-xs text-slate-500">min →</span>
+                  <Input type="number" min={0} max={100} value={s.percent} onChange={(e) => setESlab(i, { percent: num(e.target.value) })} className="!w-20" aria-label="Percent" />
+                  <span className="text-xs text-slate-500">%</span>
+                  <button className="ml-auto text-slate-400 hover:text-rose-600" aria-label="Remove row" onClick={() => set({ early: { ...p.early, slabs: eslabs.filter((_, j) => j !== i) } })}><Trash2 size={15} /></button>
+                </div>
+              ))}
+            </div>
+            {errors.eslabs && <div className="mt-2 text-xs text-rose-600">{errors.eslabs}</div>}
+            <Button variant="secondary" size="sm" className="mt-3" onClick={() => {
+              const last = eslabs[eslabs.length - 1];
+              const from = last ? last.to + 1 : p.graceMinutes + 1;
+              set({ early: { ...p.early, slabs: [...eslabs, { from, to: from + 29, percent: 0 }] } });
+            }}><Plus size={13} /> Add a row</Button>
+            <p className="mt-3 text-xs text-slate-500">Example: shift ends 17:30, grace 15 min. Leaving at 17:05 is 25 minutes early, so the row “16 to 30” applies. An <b>approved Short Leave</b> for that day cancels this deduction.</p>
           </Card>
 
           <Card title="Absent">

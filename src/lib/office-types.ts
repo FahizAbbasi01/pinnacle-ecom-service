@@ -37,6 +37,14 @@ export interface Policy {
     /** Later than this many minutes = half-day (50% of the day). 0 = off. */
     halfDayAfter: number;
   };
+  /** Unauthorized early check-out: same idea as late coming, measured in minutes before the shift ends. */
+  early: {
+    basis: "day" | "month";
+    /** Minutes before the shift end (grace time is already counted inside "from"). */
+    slabs: LateSlab[];
+    /** Leaving more than this many minutes early = half-day. 0 = off. */
+    halfDayAfter: number;
+  };
   /** Days of salary cut for each absent day. */
   absentDays: number;
   leave: { Casual: number; Sick: number; Annual: number; shortPerMonth: number };

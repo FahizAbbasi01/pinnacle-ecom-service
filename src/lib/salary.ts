@@ -32,7 +32,10 @@ export function calcSalary(args: {
   policy: Policy;
   holidays: string[];
   punchIn: (date: string) => string | undefined;
+  punchOut?: (date: string) => string | undefined;
   status: (date: string) => string;
+  /** True on a day the employee has an approved Short Leave – no early check-out deduction then. */
+  shortLeave?: (date: string) => boolean;
 }): SalaryResult {
   const { policy: p, basic } = args;
   const benefits = args.benefits ?? 0;
@@ -43,22 +46,41 @@ export function calcSalary(args: {
   const dayRate = basic / workingDays;
   const [sh, sm] = p.shiftStart.split(":").map(Number);
   const start = sh * 60 + sm;
+  const [eh, em] = (p.shiftEnd || "17:30").split(":").map(Number);
+  const end = eh * 60 + em;
   const fixedFine = p.fixedFine[args.employeeId];
+  const grace = p.graceMinutes;
 
   let lateCount = 0, lateAmount = 0, halfDays = 0, absents = 0;
+  let earlyCount = 0, earlyAmount = 0, earlyHalfDays = 0;
   for (const d of days) {
     if (d > args.upTo || !isWorking(d)) continue;
     const s = args.status(d);
     if (s === "absent") { absents++; continue; }
-    if (s !== "late") continue;
-    const ci = args.punchIn(d);
-    if (!ci) continue;
-    const mins = minutesOf(ci) - start;
-    lateCount++;
-    if (fixedFine !== undefined) { lateAmount += fixedFine; continue; }
-    if (p.late.halfDayAfter > 0 && mins > p.late.halfDayAfter) { halfDays++; lateAmount += dayRate * 0.5; continue; }
-    const slab = p.late.slabs.find((x) => mins >= x.from && mins <= x.to);
-    if (slab) lateAmount += (slab.percent / 100) * (p.late.basis === "day" ? dayRate : basic);
+    if (s !== "late" && s !== "present") continue;
+
+    // Late coming
+    if (s === "late") {
+      const ci = args.punchIn(d);
+      if (ci) {
+        const mins = minutesOf(ci) - start;
+        lateCount++;
+        if (fixedFine !== undefined) { lateAmount += fixedFine; }
+        else if (p.late.halfDayAfter > 0 && mins > p.late.halfDayAfter) { halfDays++; lateAmount += dayRate * 0.5; }
+        else { const slab = p.late.slabs.find((x) => mins >= x.from && mins <= x.to); if (slab) lateAmount += (slab.percent / 100) * (p.late.basis === "day" ? dayRate : basic); }
+      }
+    }
+
+    // Early check-out (unauthorized). Approved short leave that day is exempt.
+    const early = p.early;
+    const co = args.punchOut?.(d);
+    if (early && co && !(args.shortLeave?.(d))) {
+      const m = end - minutesOf(co); // minutes left before the shift ends
+      if (m > grace) {
+        if (early.halfDayAfter > 0 && m > early.halfDayAfter) { earlyHalfDays++; earlyAmount += dayRate * 0.5; earlyCount++; }
+        else { const slab = early.slabs.find((x) => m >= x.from && m <= x.to); if (slab) { earlyAmount += (slab.percent / 100) * (early.basis === "day" ? dayRate : basic); earlyCount++; } }
+      }
+    }
   }
 
   const round = (n: number) => Math.round(n);
@@ -67,6 +89,11 @@ export function calcSalary(args: {
     label: `Late coming (${lateCount} day${lateCount > 1 ? "s" : ""})`,
     amount: round(lateAmount),
     note: fixedFine !== undefined ? `Fixed fine Rs ${fixedFine} per late` : halfDays ? `${halfDays} counted as half day` : `% of ${p.late.basis === "day" ? "day's" : "monthly"} salary`,
+  });
+  if (earlyCount) deductions.push({
+    label: `Early check-out (${earlyCount} day${earlyCount > 1 ? "s" : ""})`,
+    amount: round(earlyAmount),
+    note: earlyHalfDays ? `${earlyHalfDays} counted as half day` : `% of ${p.early.basis === "day" ? "day's" : "monthly"} salary · approved short leave is exempt`,
   });
   if (absents) deductions.push({ label: `Absent (${absents} day${absents > 1 ? "s" : ""})`, amount: round(absents * p.absentDays * dayRate), note: `${p.absentDays} day's salary each` });
 
