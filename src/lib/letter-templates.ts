@@ -16,6 +16,8 @@ export interface LetterFields {
   amount?: number;
   monthLabel?: string;
   reason?: string;
+  /** "Other" letter: the custom title the person typed. */
+  customSubject?: string;
 }
 
 export function letterSubject(t: LetterType, f: LetterFields): string {
@@ -25,6 +27,8 @@ export function letterSubject(t: LetterType, f: LetterFields): string {
     Fine: `Fine letter – ${f.amount ? pkr(f.amount) : ""}`.trim(),
     Promotion: `Promotion – ${f.newDesignation || f.designation}`,
     Termination: "Termination of employment",
+    // "Other" has no fixed subject – the person types their own title.
+    Other: f.customSubject?.trim() || "",
   }[t];
 }
 
@@ -65,5 +69,12 @@ We look forward to your continued contribution to ${f.company}.`;
 Reason: ${f.reason || "[reason]"}
 
 Please return all company property and complete the handover before your last working day. Your final settlement will be processed as per company policy.`;
+    case "Other":
+      return `Dear ${f.name},
+
+[Write the content of this letter here.]
+
+Regards,
+${f.company}`;
   }
 }

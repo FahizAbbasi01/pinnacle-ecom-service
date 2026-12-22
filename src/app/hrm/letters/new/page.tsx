@@ -30,6 +30,7 @@ export default function NewLetterPage() {
   const [amount, setAmount] = useState(0);
   const [month, setMonth] = useState("");
   const [newDesignation, setNewDesignation] = useState("");
+  const [customTitle, setCustomTitle] = useState("");
   const [salary, setSalary] = useState(0);
   const [suspendLogin, setSuspendLogin] = useState(true);
   const [subject, setSubject] = useState("");
@@ -41,11 +42,11 @@ export default function NewLetterPage() {
   const e = hr?.employee(employeeId);
   const fields: LetterFields | null = e && b ? {
     name: e.name, designation: e.designation, department: e.department, company: b.settings.company.name,
-    effective, salary: r.seesSalary && salary ? salary : undefined, newDesignation, amount, monthLabel: month ? monthLabel(month) : "", reason,
+    effective, salary: r.seesSalary && salary ? salary : undefined, newDesignation, amount, monthLabel: month ? monthLabel(month) : "", reason, customSubject: customTitle,
   } : null;
   const regen = () => { if (fields) { setSubject(letterSubject(type, fields)); setBody(letterBody(type, fields)); setEdited(false); } };
   // Keep the wording in step with the fields until the user edits it by hand.
-  useEffect(() => { if (!edited) regen(); }, [type, employeeId, effective, reason, amount, month, newDesignation, salary]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!edited) regen(); }, [type, employeeId, effective, reason, amount, month, newDesignation, salary, customTitle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!p || !b || !hr || !r.now) return <Loading />;
   if (!can("hrm/letters", 2)) return <Card><div className="flex flex-col items-center py-12 text-sm text-slate-600"><Lock className="mb-2 text-slate-300" />You can&apos;t make HR letters.</div></Card>;
@@ -56,6 +57,7 @@ export default function NewLetterPage() {
     reason: ["Warning", "Fine", "Termination"].includes(type) && !reason.trim() ? "Write the reason" : "",
     amount: type === "Fine" && !(amount > 0) ? "Enter the fine amount" : "",
     newDesignation: type === "Promotion" && !newDesignation.trim() ? "Write the new designation" : "",
+    title: type === "Other" && !customTitle.trim() && !subject.trim() ? "Write the letter title" : "",
     body: !body.trim() ? "The letter can't be empty" : "",
   };
   const save = () => {
@@ -87,6 +89,7 @@ export default function NewLetterPage() {
             {["Offer", "Promotion", "Termination"].includes(type) && (
               <Field label={type === "Termination" ? "Last working day" : type === "Offer" ? "Joining date" : "Effective from"}><Input type="date" value={effective} onChange={(x) => setEffective(x.target.value)} /></Field>
             )}
+            {type === "Other" && <Field label="Letter title *" error={tried ? errs.title : ""} hint="Shown as the subject on the letter and in the list"><Input value={customTitle} onChange={(x) => setCustomTitle(x.target.value)} placeholder="e.g. Experience Letter" /></Field>}
             {type === "Promotion" && <Field label="New designation *" error={tried ? errs.newDesignation : ""}><Input value={newDesignation} onChange={(x) => setNewDesignation(x.target.value)} /></Field>}
             {(type === "Promotion" || type === "Offer") && r.seesSalary && (
               <Field label={type === "Promotion" ? "New basic salary (Rs)" : "Basic salary (Rs)"} hint={type === "Promotion" ? "Updated in the employee profile when issued" : undefined}>

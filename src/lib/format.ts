@@ -2,10 +2,12 @@ export function pkr(n: number): string {
   return "Rs " + Math.round(n).toLocaleString("en-PK");
 }
 
-/** Short PKR, e.g. Rs 4.85M, Rs 320K. */
+/**
+ * Short PKR for compact stat tiles. Shows the exact amount (e.g. Rs 1,781) so figures
+ * always match the real recorded values; only millions are shortened (e.g. Rs 4.85M).
+ */
 export function pkrShort(n: number): string {
   if (Math.abs(n) >= 1_000_000) return "Rs " + (n / 1_000_000).toFixed(2).replace(/\.?0+$/, "") + "M";
-  if (Math.abs(n) >= 1_000) return "Rs " + Math.round(n / 1_000) + "K";
   return pkr(n);
 }
 

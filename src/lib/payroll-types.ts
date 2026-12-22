@@ -126,8 +126,8 @@ export interface PayrollRun {
 
 export const newEmpPay = (): EmpPay => ({ status: "creation", corrections: [], appeals: [] });
 
-export type LetterType = "Offer" | "Warning" | "Fine" | "Promotion" | "Termination";
-export const LETTER_TYPES: LetterType[] = ["Offer", "Warning", "Fine", "Promotion", "Termination"];
+export type LetterType = "Offer" | "Warning" | "Fine" | "Promotion" | "Termination" | "Other";
+export const LETTER_TYPES: LetterType[] = ["Offer", "Warning", "Fine", "Promotion", "Termination", "Other"];
 /** Promotion and termination are issued only by the Super Admin. */
 export const SA_ONLY: LetterType[] = ["Promotion", "Termination"];
 

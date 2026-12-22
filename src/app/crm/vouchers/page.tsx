@@ -30,7 +30,7 @@ export default function VouchersPage() {
   const [d, setD] = useState<Draft | null>(null);
   const [tried, setTried] = useState(false);
   const [made, setMade] = useState<Voucher | null>(null);
-  const [check, setCheck] = useState<{ code: string; phone: string; result?: string; ok?: boolean } | null>(null);
+  const [check, setCheck] = useState<{ phone: string; searched?: boolean } | null>(null);
   const today = now ? ymd(now) : "";
   const open = () => { if (!b) return; setTried(false); setD({ clientId: "", customerName: "", phone: "", type: "percent", value: Math.min(10, a.discountLimit), purpose: "", validUntil: addDays(today, b.settings.voucherValidityDays) }); };
   const [wantNew, setWantNew] = useState(false);
@@ -44,7 +44,8 @@ export default function VouchersPage() {
   const canValue = a.can("crm/vouchers", 3);
   const mine = b.vouchers.filter((v) => a.inScope("crm/vouchers", [v.createdById]));
   const s = q.trim().toLowerCase();
-  const rows = mine.filter((v) => (view === "all" || voucherStatus(v, today) === view) && (!s || [v.code, v.customerName, v.phone, v.purpose].some((x) => x.toLowerCase().includes(s))));
+  const sDigits = s.replace(/\D/g, "");
+  const rows = mine.filter((v) => (view === "all" || voucherStatus(v, today) === view) && (!s || [v.code, v.customerName, v.phone, v.purpose].some((x) => x.toLowerCase().includes(s)) || (sDigits.length >= 4 && v.phone.replace(/\D/g, "").includes(sDigits))));
   const count = (st: VoucherStatus) => mine.filter((v) => voucherStatus(v, today) === st).length;
   const clients = crm.clients.filter((c) => !c.archived).sort((x, y) => x.name.localeCompare(y.name));
 
@@ -68,7 +69,7 @@ export default function VouchersPage() {
     <>
       <PageHeader title="Discount Vouchers" subtitle="One-time vouchers linked to the customer's phone number"
         right={<div className="flex gap-2">
-          <Button variant="secondary" onClick={() => setCheck({ code: "", phone: "" })}><Search size={15} /> Check a voucher</Button>
+          <Button variant="secondary" onClick={() => setCheck({ phone: "" })}><Search size={15} /> Find by phone number</Button>
           {canMake && <Button onClick={open}><Plus size={15} /> New voucher</Button>}
         </div>} />
 
@@ -155,24 +156,45 @@ export default function VouchersPage() {
         </Modal>
       )}
 
-      {check && (
-        <Modal title="Check a voucher" onClose={() => setCheck(null)} footer={<>
+      {check && (() => {
+        const digits = check.phone.replace(/\D/g, "");
+        const matches = digits.length >= 4
+          ? b.vouchers.filter((v) => { const d2 = v.phone.replace(/\D/g, ""); return d2 === digits || (digits.length >= 7 && (d2.endsWith(digits) || digits.endsWith(d2))); })
+              .sort((x, y) => (y.createdAt || "").localeCompare(x.createdAt || ""))
+          : [];
+        return (
+        <Modal title="Find vouchers by phone number" onClose={() => setCheck(null)} footer={<>
           <Button variant="secondary" onClick={() => setCheck(null)}>Close</Button>
-          <Button onClick={() => {
-            const v = b.findVoucher(check.code);
-            if (!v) return setCheck({ ...check, ok: false, result: "No voucher with this code." });
-            if (v.phone.replace(/\D/g, "") !== check.phone.replace(/\D/g, "")) return setCheck({ ...check, ok: false, result: "This code does not belong to this phone number." });
-            const st = voucherStatus(v, today);
-            setCheck({ ...check, ok: st === "active", result: st === "active" ? `Valid: ${v.type === "percent" ? `${v.value}%` : pkr(v.value)} off for ${v.customerName}, till ${fmtDate(v.validUntil)}.` : st === "used" ? `Already used on ${v.usedOn}.` : st === "expired" ? `Expired on ${fmtDate(v.validUntil)}.` : "Cancelled." });
-          }}>Check</Button>
+          <Button onClick={() => setCheck({ phone: check.phone, searched: true })}>Search</Button>
         </>}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Voucher code"><Input value={check.code} placeholder="PV-XXXXX" onChange={(e) => setCheck({ code: e.target.value.toUpperCase(), phone: check.phone })} /></Field>
-            <Field label="Customer phone"><Input value={check.phone} placeholder="0300-1234567" onChange={(e) => setCheck({ code: check.code, phone: formatPhone(e.target.value) })} /></Field>
-          </div>
-          {check.result && <div className={`mt-3 rounded-lg px-3 py-2 text-[13px] font-semibold ${check.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-700"}`}>{check.result}</div>}
+          <Field label="Customer contact number" hint="Any format – e.g. 0300-1234567 or 03001234567">
+            <Input inputMode="numeric" value={check.phone} placeholder="0300-1234567" onChange={(e) => setCheck({ phone: formatPhone(e.target.value) })} />
+          </Field>
+          {check.searched && (
+            digits.length < 4 ? <p className="mt-3 text-[13px] text-slate-500">Enter a contact number to search.</p>
+            : matches.length === 0 ? <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-[13px] font-semibold text-rose-700">No vouchers found for this number.</p>
+            : <div className="mt-3">
+                <p className="mb-2 text-xs font-semibold text-navy-700/70">{matches.length} voucher{matches.length > 1 ? "s" : ""} for {formatPhone(check.phone)}</p>
+                <ul className="divide-y divide-navy-50 rounded-xl ring-1 ring-navy-50">
+                  {matches.map((v) => {
+                    const st = voucherStatus(v, today);
+                    return (
+                      <li key={v.code} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+                        <span className="tabular rounded-md border border-dashed border-pink-300 bg-pink-50 px-2 py-0.5 text-xs font-extrabold tracking-wider text-pink-700">{v.code}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5"><span className="text-[13px] font-semibold text-navy-900">{v.customerName}</span><Badge color={ST[st][0]}>{ST[st][1]}</Badge></div>
+                          <div className="text-xs text-slate-500">{v.purpose} · {st === "used" ? `used on ${v.usedOn}` : `valid till ${fmtDate(v.validUntil)}`}</div>
+                        </div>
+                        <div className="tabular text-sm font-extrabold text-navy-900">{v.type === "percent" ? `${v.value}%` : pkr(v.value)}</div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+          )}
         </Modal>
-      )}
+        );
+      })()}
     </>
   );
 }
