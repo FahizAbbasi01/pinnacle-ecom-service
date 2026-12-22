@@ -18,7 +18,7 @@ import { useRole } from "./role-context";
 import { useHR } from "./hr-store";
 import { useOffice } from "./office-store";
 import { useRequests } from "./requests-store";
-import { loadStoreState, persistStoreState, resetStoreState } from "@/lib/remote-store";
+import { loadStoreState, persistStoreState, resetStoreState, subscribeStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.payroll.v3";
 
@@ -140,6 +140,12 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
     setState((st) => (st && !st.runs.some((r) => r.month === month) ? { ...st, runs: [...st.runs, { month, auto: true, createdBy: "system", createdAt: dt(role.now!), emp: {} }] } : st));
     office.notify({ to: "role:superadmin", text: `Salaries for ${monthLabel(month)} were generated automatically and are waiting for your approval.`, href: `/hrm/payroll?m=${month}`, kind: "payroll" });
   }, [hydrated, state, role.now, role.remoteMode, role.emptyStart, role.sessionId, office, hr]);
+
+  // Pick up changes made by other people without a manual refresh.
+  useEffect(() => {
+    if (!hydrated || !role.remoteMode || !role.sessionId) return;
+    return subscribeStoreState<State>("payroll", role.remoteMode, (data) => setState(data));
+  }, [hydrated, role.remoteMode, role.sessionId]);
 
   useEffect(() => {
     if (!hydrated || !state || !role.ready) return;

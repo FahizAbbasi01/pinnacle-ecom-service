@@ -39,6 +39,48 @@ export async function loadStoreState<T>(storeKey: string, localKey: string, remo
   }
 }
 
+/**
+ * Keep a store fresh: poll the server and, when someone else has changed the data and this person
+ * has no save waiting, hand the new copy to `onChange` so the screen updates without a manual refresh.
+ * Returns an unsubscribe function. Does nothing in sample (local) mode.
+ */
+export function subscribeStoreState<T>(storeKey: string, remote: boolean, onChange: (data: T) => void, everyMs = 12_000): () => void {
+  if (!remote || typeof window === "undefined") return () => {};
+  let stopped = false;
+  let inFlight = false;
+  const tick = async () => {
+    if (stopped || inFlight) return;
+    if (document.visibilityState === "hidden") return; // don't poll a hidden tab
+    if (timers.has(storeKey)) return; // a local save is pending – don't overwrite the person's work
+    inFlight = true;
+    try {
+      const res = await fetch(`/api/state/${encodeURIComponent(storeKey)}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as { data?: T | null };
+      if (stopped || json.data == null) return;
+      if (timers.has(storeKey)) return; // the person started editing while we fetched
+      const base = bases.get(storeKey);
+      if (base !== undefined && canon(base) === canon(json.data)) return; // nothing new
+      bases.set(storeKey, json.data);
+      onChange(json.data);
+    } catch {
+      /* offline – try again next tick */
+    } finally {
+      inFlight = false;
+    }
+  };
+  const interval = setInterval(tick, everyMs);
+  const onFocus = () => { void tick(); };
+  window.addEventListener("focus", onFocus);
+  document.addEventListener("visibilitychange", onFocus);
+  return () => {
+    stopped = true;
+    clearInterval(interval);
+    window.removeEventListener("focus", onFocus);
+    document.removeEventListener("visibilitychange", onFocus);
+  };
+}
+
 /** Shown to the person when the server refused a change (e.g. no permission). */
 export function announceSaveProblem(text: string) {
   try { window.dispatchEvent(new CustomEvent("pinnacle:save-problem", { detail: text })); } catch {}

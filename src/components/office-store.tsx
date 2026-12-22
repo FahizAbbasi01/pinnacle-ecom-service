@@ -10,7 +10,7 @@ import type { ChangeLog, Notification, Policy, Service } from "@/lib/office-type
 import { applyPolicy } from "@/lib/policy";
 import { dt, ymd } from "@/lib/dates";
 import { useRole } from "./role-context";
-import { loadStoreState, persistStoreState, resetStoreState } from "@/lib/remote-store";
+import { loadStoreState, persistStoreState, resetStoreState, subscribeStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.office.v1";
 
@@ -116,6 +116,12 @@ export function OfficeProvider({ children }: { children: React.ReactNode }) {
     if (remoteMode && !sessionId) return;
     persistStoreState("office", KEY, state, remoteMode, (server, sent) => setState((cur) => (cur === sent ? server : cur)));
   }, [hydrated, state, ready, remoteMode, sessionId]);
+
+  // Pick up changes made by other people without a manual refresh.
+  useEffect(() => {
+    if (!hydrated || !remoteMode || !sessionId) return;
+    return subscribeStoreState<State>("office", remoteMode, (data) => setState(data));
+  }, [hydrated, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
 

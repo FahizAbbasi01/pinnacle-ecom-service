@@ -23,7 +23,7 @@ import { useRole } from "./role-context";
 import { useOffice } from "./office-store";
 import { STEP_LABEL, firstStage, nextStage as stepAfter, pathFor, targetFor } from "@/lib/approvals";
 import type { ApprovalStep } from "@/lib/hr-types";
-import { loadStoreState, persistStoreState, resetStoreState } from "@/lib/remote-store";
+import { loadStoreState, persistStoreState, resetStoreState, subscribeStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.hr.v2";
 
@@ -141,6 +141,12 @@ export function HRProvider({ children }: { children: React.ReactNode }) {
     if (remoteMode && !sessionId) return;
     persistStoreState("hr", KEY, state, remoteMode, (server, sent) => setState((cur) => (cur === sent ? server : cur)));
   }, [hydrated, state, ready, remoteMode, sessionId]);
+
+  // Pick up changes made by other people without a manual refresh.
+  useEffect(() => {
+    if (!hydrated || !remoteMode || !sessionId) return;
+    return subscribeStoreState<State>("hr", remoteMode, (data) => setState(data));
+  }, [hydrated, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
   const today = now ? ymd(now) : "";
