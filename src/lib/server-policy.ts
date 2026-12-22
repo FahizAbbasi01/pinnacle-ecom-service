@@ -156,6 +156,10 @@ function mergeList(base: Obj[] | undefined, inc: Obj[], cur: Obj[], key = ""): {
     if (bi && ii && !same(bi, ii)) {
       const fields = [...new Set([...Object.keys(bi), ...Object.keys(ii)])].filter((f) => !same(bi[f], ii[f]));
       const merged = mergeValue(bi, ii, c) as Obj;
+      // A notification's readBy must never lose a reader: union everyone who has marked it read.
+      if (key === "notifications" && (Array.isArray(ii.readBy) || Array.isArray((c as Obj).readBy))) {
+        merged.readBy = [...new Set([...((c as Obj).readBy as string[] ?? []), ...((ii.readBy as string[]) ?? [])])];
+      }
       changes.push({ key, id, action: "update", fields, before: c, after: merged });
       out.push(merged);
       continue;
@@ -258,6 +262,9 @@ export function guard(store: string, changes: Change[], v: Viewer, opts: { today
     if (store === "office") {
       if (key === "notifications") {
         if (c.action === "create") continue;
+        // Trimming old notifications off the list (the list is capped) is a delete; allow it so marking
+        // read is never rejected just because an old notification scrolled off.
+        if (c.action === "delete") continue;
         if (c.action === "update" && c.fields.every((f) => f === "readBy")) continue;
         return `Not allowed to change notifications (${label})`;
       }

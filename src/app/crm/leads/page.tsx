@@ -15,7 +15,7 @@ import type { LeadSource } from "@/lib/types";
 import { fmtDt, parseDt } from "@/lib/dates";
 import { Target, TrendingUp, CalendarClock } from "lucide-react";
 
-type View = "all" | "due" | LeadStatus;
+type View = "all" | "due" | "overdue" | LeadStatus;
 
 
 export default function LeadsPage() {
@@ -42,17 +42,20 @@ export default function LeadsPage() {
   const base = useMemo(() => (crm ? crm.leads.filter((l) => inScope("crm/leads", [l.agentId])) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [crm, me, own, myDept]);
-  const isDue = (l: (typeof base)[number]) => !!l.nextFollowUpAt && l.nextFollowUpAt <= endOfToday && l.status !== "converted" && l.status !== "lost";
+  // A lead is tracked for follow-up only once a next follow-up has been scheduled and it is still open.
+  const tracked = (l: (typeof base)[number]) => !!l.nextFollowUpAt && l.status !== "converted" && l.status !== "lost";
+  const isOverdue = (l: (typeof base)[number]) => tracked(l) && parseDt(l.nextFollowUpAt!) < crm!.now;
+  const isDueToday = (l: (typeof base)[number]) => tracked(l) && !isOverdue(l) && l.nextFollowUpAt! <= endOfToday;
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     return base
       .filter((l) =>
-        (view === "all" || (view === "due" ? isDue(l) : l.status === view)) &&
+        (view === "all" || (view === "due" ? isDueToday(l) : view === "overdue" ? isOverdue(l) : l.status === view)) &&
         (!source || l.source === source) &&
         (!agent || l.agentId === agent) &&
         (!s || [l.clientName, l.businessName, l.phone, l.interest].some((v) => v.toLowerCase().includes(s))))
-      .sort((a, b) => (view === "due" ? (a.nextFollowUpAt ?? "").localeCompare(b.nextFollowUpAt ?? "") : b.createdAt.localeCompare(a.createdAt)));
+      .sort((a, b) => (view === "due" || view === "overdue" ? (a.nextFollowUpAt ?? "").localeCompare(b.nextFollowUpAt ?? "") : b.createdAt.localeCompare(a.createdAt)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, q, view, source, agent, endOfToday]);
 
@@ -60,8 +63,8 @@ export default function LeadsPage() {
 
   const sales = employees.filter((e) => e.department === "Sales").map((e) => ({ id: e.id, name: e.name }));
   const count = (s: LeadStatus) => base.filter((l) => l.status === s).length;
-  const due = base.filter(isDue);
-  const overdue = due.filter((l) => parseDt(l.nextFollowUpAt!) < crm.now).length;
+  const due = base.filter(isDueToday);
+  const overdue = base.filter(isOverdue).length;
   const conv = base.length ? Math.round((count("converted") / base.length) * 100) : 0;
   const errs = {
     clientName: !draft.clientName.trim() ? "Client name is required" : "",
@@ -75,7 +78,7 @@ export default function LeadsPage() {
     const id = crm.addLead({
       clientName: draft.clientName.trim(), phone: draft.phone, businessName: draft.businessName.trim(), city: draft.city.trim(),
       source: draft.source, sourceNote: draft.sourceNote.trim(), interest: draft.interest, interestNote: draft.interestNote.trim() || undefined,
-      agentId: own ? me : draft.agentId || undefined, nextFollowUpAt: `${crm.today}T${String(Math.min(crm.now.getHours() + 1, 17)).padStart(2, "0")}:00`,
+      agentId: own ? me : draft.agentId || undefined,
     }, me);
     setAdding(false);
     router.push(`/crm/leads/${id}`);
@@ -107,7 +110,8 @@ export default function LeadsPage() {
           onChange={setView}
           items={[
             { id: "all", label: "All", count: base.length },
-            { id: "due", label: "Due today", count: due.length },
+            { id: "due", label: "Due", count: due.length },
+            { id: "overdue", label: "Overdue", count: overdue },
             ...(["new", "contacted", "follow_up", "converted", "lost"] as LeadStatus[]).map((s) => ({ id: s, label: LEAD_STATUS[s].label, count: count(s) })),
           ]}
         />
