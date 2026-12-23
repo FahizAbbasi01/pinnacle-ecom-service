@@ -67,6 +67,14 @@ export default function SlipPage({ params }: { params: Promise<{ id: string }> }
           ))}
         </div>
 
+        {row.shortLeave && (
+          <p className="mt-2 rounded-lg bg-navy-50/60 px-3 py-2 text-[12px] text-slate-600">
+            <span className="font-semibold text-navy-800">Short leave: {row.shortLeave.count} approved this month</span> ({row.shortLeave.allowed} allowed) · no late or early check-out deduction on those days
+            {row.shortLeave.count > row.shortLeave.allowed ? <span className="font-semibold text-amber-700"> · {row.shortLeave.count - row.shortLeave.allowed} more than allowed</span> : null}
+            <span className="block text-[11px] text-slate-500">{row.shortLeave.items.map((i) => `${fmtDate(i.date, { day: "numeric", month: "short" })} ${i.hours}`.trim()).join(" · ")}</span>
+          </p>
+        )}
+
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Table title="Earnings" lines={row.earnings} total={row.gross} totalLabel="Gross salary" />
           <Table title="Deductions" lines={deductions} total={row.totalDeductions} totalLabel="Total deductions" red />

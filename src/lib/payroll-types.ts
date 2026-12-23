@@ -87,6 +87,8 @@ export interface PayRow {
   net: number;
   retentionPercent: number;
   days: { working: number; present: number; late: number; absent: number; leave: number };
+  /** Approved short leaves in this month (shown on the payslip). */
+  shortLeave?: { count: number; allowed: number; items: { date: string; hours: string }[] };
   bank: { name: string; account: string; iban: string };
   warnings: string[];
 }

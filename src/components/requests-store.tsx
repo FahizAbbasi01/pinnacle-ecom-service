@@ -110,6 +110,7 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
     if (!state) return null;
     const s = state;
     const find = (id: string) => s.requests.find((r) => r.id === id);
+    const lbl = (id: string) => id.split("_")[0];
     const tell = (to: string[], text: string, id: string) => {
       for (const p of new Set(to)) office?.notify({ to: p, text, href: `/requests/${id}`, kind: "request" });
     };
@@ -121,14 +122,15 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
       requests: s.requests,
       get: find,
       create: (n, byId) => {
-        const id = `RQ-${s.seq}`;
+        // Unique id: two people sending a request at the same moment must never get the same number.
+        const id = `RQ-${s.seq}_${Math.random().toString(36).slice(2, 5)}`;
         const at = dt(new Date());
         const r: InternalRequest = {
           id, subject: n.subject, category: n.category, details: n.details, createdById: byId, createdAt: at, sentToId: n.holderId, holderId: n.holderId,
           status: "open", updatedAt: at, attachments: n.attachments, messages: [], people: [...new Set([byId, n.holderId])],
         };
         update((st) => ({ requests: [r, ...st.requests], seq: st.seq + 1 }));
-        if (n.holderId !== byId) tell([n.holderId], `New request (${id}): ${n.subject}`, id);
+        if (n.holderId !== byId) tell([n.holderId], `New request (${lbl(id)}): ${n.subject}`, id);
         return id;
       },
       reply: (id, byId, text, attachments) => {
@@ -139,7 +141,7 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
           status: x.status === "open" && byId === x.holderId ? "discussion" : x.status,
           messages: [...x.messages, { id: mid(), at: dt(new Date()), byId, kind: "message", text, attachments: attachments?.length ? attachments : undefined }],
         }));
-        tell([r.createdById, r.holderId].filter((p) => p !== byId), `New message on ${id}: ${r.subject}`, id);
+        tell([r.createdById, r.holderId].filter((p) => p !== byId), `New message on ${lbl(id)}: ${r.subject}`, id);
       },
       forward: (id, byId, toId, text) => {
         const r = find(id);
@@ -149,8 +151,8 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
           status: x.status === "open" ? "open" : x.status,
           messages: [...x.messages, { id: mid(), at: dt(new Date()), byId, kind: "forward", toId, text }],
         }));
-        tell([toId], `Request forwarded to you (${id}): ${r.subject}`, id);
-        if (r.createdById !== byId && r.createdById !== toId) tell([r.createdById], `Your request ${id} was forwarded.`, id);
+        tell([toId], `Request forwarded to you (${lbl(id)}): ${r.subject}`, id);
+        if (r.createdById !== byId && r.createdById !== toId) tell([r.createdById], `Your request ${lbl(id)} was forwarded.`, id);
       },
       setStatus: (id, byId, status, text) => {
         const r = find(id);
@@ -159,7 +161,7 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
           ...x, status, updatedAt: dt(new Date()), people: [...new Set([...x.people, byId])],
           messages: [...x.messages, { id: mid(), at: dt(new Date()), byId, kind: "status", status, text }],
         }));
-        if (r.createdById !== byId) tell([r.createdById], `Your request ${id} is now: ${REQUEST_STATUS[status].label}`, id);
+        if (r.createdById !== byId) tell([r.createdById], `Your request ${lbl(id)} is now: ${REQUEST_STATUS[status].label}`, id);
       },
       reset: () => {
         resetStoreState("requests", KEY, remoteMode).catch(() => {});

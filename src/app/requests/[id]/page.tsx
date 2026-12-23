@@ -56,7 +56,7 @@ export default function RequestPage({ params }: { params: Promise<{ id: string }
 
       <div className="mb-4 rounded-2xl border border-navy-100/70 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold text-slate-400">{r.id}</span>
+          <span className="text-xs font-semibold text-slate-400">{r.id.split("_")[0]}</span>
           <RequestStatusBadge s={r.status} />
           <Badge color="navy">{r.category}</Badge>
           {r.holderId === me && active && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">Your turn</span>}

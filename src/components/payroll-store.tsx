@@ -186,6 +186,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
         else if (st === "absent") days.absent++;
         else if (st === "leave") days.leave++;
       }
+      const sl = hr.shortLeavesIn(e.id, month);
       const items = s.items.filter((i) => i.month === month && i.employeeId === e.id);
       const earnings: PayLine[] = [
         { code: "BA-01", label: "Basic Salary", amount: basic },
@@ -223,6 +224,7 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
       return {
         employeeId: e.id, name: e.name, designation: e.designation, department: e.department,
         earnings, deductions, gross, totalDeductions, net: Math.max(0, gross - totalDeductions), retentionPercent: pct, days,
+        shortLeave: sl.length ? { count: sl.length, allowed: office.policy.leave.shortPerMonth, items: sl.map((l) => ({ date: l.from, hours: l.hours ?? "" })) } : undefined,
         bank: { name: e.bankName, account: e.accountNo, iban: e.iban }, warnings,
       };
     };

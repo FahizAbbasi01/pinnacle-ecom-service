@@ -148,7 +148,7 @@ function Row({ r, me, nameOf, today }: { r: InternalRequest; me: string; nameOf:
       <Link href={`/requests/${r.id}`} className={`flex items-start gap-3 px-4 py-3 hover:bg-navy-50/50 sm:px-5 ${waiting ? "bg-amber-50/40" : ""}`}>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-slate-400">{r.id}</span>
+            <span className="text-xs font-semibold text-slate-400">{r.id.split("_")[0]}</span>
             <RequestStatusBadge s={r.status} />
             <Badge color="navy">{r.category}</Badge>
             {waiting && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">Your turn</span>}

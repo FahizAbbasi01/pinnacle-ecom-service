@@ -34,7 +34,7 @@ export function calcSalary(args: {
   punchIn: (date: string) => string | undefined;
   punchOut?: (date: string) => string | undefined;
   status: (date: string) => string;
-  /** True on a day the employee has an approved Short Leave – no early check-out deduction then. */
+  /** True on a day the employee has an approved Short Leave – no late-coming or early check-out deduction then. */
   shortLeave?: (date: string) => boolean;
 }): SalaryResult {
   const { policy: p, basic } = args;
@@ -60,7 +60,7 @@ export function calcSalary(args: {
     if (s !== "late" && s !== "present") continue;
 
     // Late coming
-    if (s === "late") {
+    if (s === "late" && !(args.shortLeave?.(d))) {
       const ci = args.punchIn(d);
       if (ci) {
         const mins = minutesOf(ci) - start;
