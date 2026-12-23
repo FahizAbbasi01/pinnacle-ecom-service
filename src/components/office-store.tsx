@@ -169,7 +169,8 @@ export function OfficeProvider({ children }: { children: React.ReactNode }) {
       notify: (n) => update((st) => ({
         ...st,
         seq: st.seq + 1,
-        notifications: [{ ...n, id: `N${st.seq}`, at: dt(new Date()), readBy: [] }, ...st.notifications].slice(0, 300),
+        // Unique id (counter + time + random) so two people creating a notification at the same moment never clash.
+        notifications: [{ ...n, id: `N${st.seq}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: dt(new Date()), readBy: [] }, ...st.notifications].slice(0, 300),
       })),
       markRead: (ids, who) => update((st) => ({
         ...st,

@@ -172,5 +172,26 @@ check("Super Admin can approve it: " + r.err, !r.err);
   check("super admin can delete an employee", !guard("hr", empDel, V(saId), { today }));
 }
 
+// ── Duplicate ids never block a list's saves (notifications marked read, etc.) ──
+{
+  const { repairDuplicateIds } = require("../src/lib/server-policy");
+  const staffId = Object.keys(accounts).find((id) => accounts[id].profileId === "staff")!;
+  const Vs = V(staffId);
+  const cur: any = { policy: {}, services: [], log: [], seq: 7, notifications: [
+    { id: "N6", to: "role:staff", text: "A", href: "/a", at: "2026-12-23T10:00", readBy: [] },
+    { id: "N6", to: "role:staff", text: "B", href: "/b", at: "2026-12-23T09:00", readBy: [] },
+    { id: "N5", to: "role:staff", text: "C", href: "/c", at: "2026-12-22T10:00", readBy: [] },
+  ] };
+  const base = structuredClone(cur), inc = structuredClone(cur);
+  inc.notifications = inc.notifications.map((n: any) => (n.id === "N5" ? { ...n, readBy: [staffId] } : n));
+  const before = merge3(base, inc, cur);
+  check("duplicate notification id blocks the save before repair", !!guard("office", before.changes, Vs, { today }));
+  const after = merge3(repairDuplicateIds(base), repairDuplicateIds(inc), repairDuplicateIds(cur));
+  check("after repair, staff can mark a notification read", !guard("office", after.changes, Vs, { today }));
+  const rids = (repairDuplicateIds(cur) as any).notifications.map((n: any) => n.id);
+  check("repair makes ids unique", new Set(rids).size === rids.length);
+  check("repair is deterministic", JSON.stringify((repairDuplicateIds(cur) as any).notifications.map((n: any) => n.id)) === JSON.stringify(rids));
+}
+
 console.log({ ok, bad });
 process.exit(bad ? 1 : 0);

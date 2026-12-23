@@ -50,6 +50,43 @@ export function idOf(x: unknown): string | undefined {
   const id = x.id ?? x.code ?? x.month ?? x.employeeId;
   return typeof id === "string" || typeof id === "number" ? String(id) : undefined;
 }
+/** Small stable string hash (djb2) → base36, used to give a repeating id a new, unique value. */
+function shortHash(s: string): string {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Repair records that accidentally share an id (can happen when two people add at the same time).
+ * The first one keeps its id; every later duplicate gets a new, unique id based on its own content,
+ * computed the same way on every copy so the three-way merge still lines records up. Without this,
+ * a single repeated id makes a whole list "unmergeable" and blocks everyone's saves to it.
+ * Only touches records whose id lives in the `id` field (so vouchers, punches, payroll months are left alone).
+ */
+export function repairDuplicateIds(data: unknown): unknown {
+  if (!isObj(data)) return data;
+  let changed = false;
+  const out: Obj = { ...data };
+  for (const [k, v] of Object.entries(out)) {
+    if (!Array.isArray(v) || v.length < 2 || !v.every((x) => isObj(x) && typeof (x as Obj).id === "string")) continue;
+    const seen = new Set<string>();
+    let touched = false;
+    const list = (v as Obj[]).map((item) => {
+      const id = item.id as string;
+      if (!seen.has(id)) { seen.add(id); return item; }
+      touched = true;
+      const body = canon({ ...item, id: undefined, readBy: undefined });
+      let nid = `${id}_${shortHash(body)}`;
+      while (seen.has(nid)) nid = `${id}_${shortHash(body + nid)}`;
+      seen.add(nid);
+      return { ...item, id: nid };
+    });
+    if (touched) { out[k] = list; changed = true; }
+  }
+  return changed ? out : data;
+}
+
 /** A list of records that each have their own, unique id (so they can be merged one by one). */
 const isIdList = (a: unknown): a is Obj[] => {
   if (!Array.isArray(a) || a.length === 0) return false;

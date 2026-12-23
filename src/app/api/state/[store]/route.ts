@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { appendAudit, deleteStore, isSupabaseConfigured, readStore, readStoreVersioned, writeStore, writeStoreIf } from "@/lib/supabase-server";
 import { getSessionAccount, isSuperAdminAccount, mergeAndHashPasswords, sanitizeAccessState, type AccessState } from "@/lib/server-auth";
-import { guard, makeViewer, merge3, redact, type Viewer } from "@/lib/server-policy";
+import { guard, makeViewer, merge3, redact, repairDuplicateIds, type Viewer } from "@/lib/server-policy";
 
 const STORES = new Set(["access", "office", "hr", "crm", "requests", "billing", "payroll", "ops"]);
 /** Modules whose every change is logged with old and new values (Data Retention policy 3.3). */
@@ -73,8 +73,9 @@ export async function PUT(req: Request, context: Ctx) {
         await appendAudit(viewer.id, store, "create", `Started ${store}`, { ip: ipOf(req) });
         return NextResponse.json({ ok: true, data: body.data });
       }
-      const base = body.base ?? redact(store, current, viewer);
-      const { value, changes } = merge3(base, body.data, current);
+      // Heal any records that share an id (same id = the list can't be merged, which would block the save).
+      const base = repairDuplicateIds(body.base ?? redact(store, current, viewer));
+      const { value, changes } = merge3(base, repairDuplicateIds(body.data), repairDuplicateIds(current));
       if (!changes.length) return NextResponse.json({ ok: true, data: redact(store, current, viewer) });
       const err = guard(store, changes, viewer, { today: pkToday() });
       if (err) {
