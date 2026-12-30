@@ -7,7 +7,7 @@
  */
 import { gzipSync, gunzipSync } from "zlib";
 import { S3Client, PutObjectCommand, ListObjectsV2Command, DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
-import { getSupabaseAdmin, isSupabaseConfigured, readStore, writeStore } from "./supabase-server";
+import { getSupabaseAdmin, isSupabaseConfigured, readStore, unpackData, writeStore } from "./supabase-server";
 
 export const DAILY_KEEP_DAYS = 90;
 export const MONTHLY_KEEP_YEARS = 7;
@@ -51,7 +51,9 @@ export async function buildSnapshot(): Promise<Record<string, unknown>> {
     audit.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
-  return { format: "pinnacle-backup-1", createdAt: new Date().toISOString(), stores: state ?? [], audit };
+  // Big stores are kept compressed in the database; the backup holds them as plain, readable data.
+  const stores = (state ?? []).map((r) => ({ ...r, data: unpackData(r.data) }));
+  return { format: "pinnacle-backup-1", createdAt: new Date().toISOString(), stores, audit };
 }
 
 async function listKeys(prefix: string): Promise<{ key: string; size: number; at: string }[]> {

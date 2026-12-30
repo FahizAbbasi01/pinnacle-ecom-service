@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { appendAudit, deleteStore, isSupabaseConfigured, readStore, readStoreStamp, readStoreVersioned, writeStore, writeStoreIf } from "@/lib/supabase-server";
+import { appendAudit, deleteStore, isSupabaseConfigured, readStore, readStoreStamp, readStoreVersioned, writeStore, writeStoreIfStamp } from "@/lib/supabase-server";
 import { getSessionAccount, isSuperAdminAccount, mergeAndHashPasswords, sanitizeAccessState, type AccessState } from "@/lib/server-auth";
-import { guard, makeViewer, merge3, redact, repairDuplicateIds, type Viewer } from "@/lib/server-policy";
+import { viewerFor } from "@/lib/viewer";
+import { canonical as canon, etagFor, guard, merge3, redact, repairDuplicateIds, type Viewer } from "@/lib/server-policy";
 
 const STORES = new Set(["access", "office", "hr", "crm", "requests", "billing", "payroll", "ops"]);
 /** Modules whose every change is logged with old and new values (Data Retention policy 3.3). */
@@ -12,23 +13,6 @@ const pkToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0,
 const MAX_AUDIT = 40;
 
 type Ctx = { params: Promise<{ store: string }> };
-
-/** Who is in which department – kept for a minute, so every request doesn't re-read the whole HR data. */
-let deptCache: { at: number; map: Map<string, string | undefined> } | null = null;
-async function deptOf(employeeId: string): Promise<string | undefined> {
-  if (!deptCache || Date.now() - deptCache.at > 60_000) {
-    const hr = await readStore<{ employees?: { id: string; department?: string }[] }>("hr");
-    deptCache = { at: Date.now(), map: new Map((hr?.employees ?? []).map((e) => [e.id, e.department])) };
-  }
-  return deptCache.map.get(employeeId);
-}
-
-async function viewerFor(): Promise<{ viewer: Viewer; access: AccessState } | null> {
-  const s = await getSessionAccount();
-  if (!s) return null;
-  const dept = await deptOf(s.account.employeeId);
-  return { viewer: makeViewer(s.account, s.access.profiles, dept), access: s.access };
-}
 
 /** Load a store – only the records and fields this person may see. */
 /** Send the data with an ETag; if the caller already has this exact copy, send nothing (304). */
@@ -50,8 +34,7 @@ export async function GET(req: Request, context: Ctx) {
     // Cheap check first: if nothing changed since the caller's copy, answer 304 without reading the data at all.
     const v = who.viewer;
     const stamp = await readStoreStamp(store);
-    const who_ = createHash("sha1").update(JSON.stringify([v.id, v.profile, v.account, v.dept, v.isSA, v.seesSalary])).digest("hex");
-    const etag = `"${stamp ?? "none"}.${who_}"`;
+    const etag = etagFor(stamp, v);
     if (stamp && req.headers.get("if-none-match") === etag) return new NextResponse(null, { status: 304, headers: { ETag: etag } });
     const data = await readStore<unknown>(store);
     const text = JSON.stringify({ data: data === null ? null : redact(store, data, v) });
@@ -74,7 +57,7 @@ export async function PUT(req: Request, context: Ctx) {
     const who = await viewerFor();
     if (!who) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     const { viewer, access } = who;
-    const body = (await req.json()) as { data?: unknown; base?: unknown };
+    const body = (await req.json()) as { data?: unknown; base?: unknown; delta?: boolean; tag?: string };
     if (!body || typeof body.data !== "object" || body.data === null) return NextResponse.json({ error: "Invalid payload." }, { status: 400 });
 
     if (store === "access") {
@@ -94,20 +77,27 @@ export async function PUT(req: Request, context: Ctx) {
       // First save ever (empty database): the Super Admin's copy becomes the starting data.
       if (current === null) {
         if (!viewer.isSA) return NextResponse.json({ error: "The Super Admin must open the portal first." }, { status: 409 });
-        if (!(await writeStoreIf(store, body.data, null, viewer.id))) continue;
+        const first = await writeStoreIfStamp(store, body.data, null, viewer.id);
+        if (first === null) continue;
         await appendAudit(viewer.id, store, "create", `Started ${store}`, { ip: ipOf(req) });
-        return NextResponse.json({ ok: true, data: body.data });
+        return NextResponse.json({ ok: true, data: body.data, etag: etagFor(first, viewer) });
       }
       // Heal any records that share an id (same id = the list can't be merged, which would block the save).
       const base = repairDuplicateIds(body.base ?? redact(store, current, viewer));
       const { value, changes } = merge3(base, repairDuplicateIds(body.data), repairDuplicateIds(current));
-      if (!changes.length) return NextResponse.json({ ok: true, data: redact(store, current, viewer) });
+      // The caller sent only what it changed (delta) and holds exactly the copy this save starts from: nobody saved in
+      // between, so its own screen is already right – answer with a tiny "same" instead of sending the whole store back.
+      const holdsLatest = body.delta === true && typeof body.tag === "string" && body.tag === etagFor(version, viewer) && canon(repairDuplicateIds(current)) === canon(current);
+      if (!changes.length) {
+        return NextResponse.json(holdsLatest ? { ok: true, same: true, etag: etagFor(version, viewer) } : { ok: true, data: redact(store, current, viewer), etag: etagFor(version, viewer) });
+      }
       const err = guard(store, changes, viewer, { today: pkToday() });
       if (err) {
         await appendAudit(viewer.id, store, "blocked", err, { ip: ipOf(req) });
         return NextResponse.json({ error: err, data: redact(store, current, viewer) }, { status: 403 });
       }
-      if (!(await writeStoreIf(store, value, version, viewer.id))) continue; // someone saved meanwhile – merge again
+      const stamp = await writeStoreIfStamp(store, value, version, viewer.id);
+      if (stamp === null) continue; // someone saved meanwhile – merge again
       if (SENSITIVE.has(store)) {
         for (const c of changes.slice(0, MAX_AUDIT)) {
           await appendAudit(viewer.id, store, c.action, `${c.key}${c.id ? ` ${c.id}` : ""}`, { recordId: `${c.key}/${c.id ?? ""}`, old: c.before ?? null, new: c.after ?? null, ip: ipOf(req) });
@@ -115,7 +105,7 @@ export async function PUT(req: Request, context: Ctx) {
       } else {
         await appendAudit(viewer.id, store, "save", changes.slice(0, 5).map((c) => `${c.action} ${c.key}${c.id ? ` ${c.id}` : ""}`).join(", "), { ip: ipOf(req) });
       }
-      return NextResponse.json({ ok: true, data: redact(store, value, viewer) });
+      return NextResponse.json(holdsLatest ? { ok: true, same: true, etag: etagFor(stamp, viewer) } : { ok: true, data: redact(store, value, viewer), etag: etagFor(stamp, viewer) });
     }
     return NextResponse.json({ error: "Busy – please try again." }, { status: 409 });
   } catch {

@@ -4,7 +4,7 @@ import {
   ACCESS_VERSION, DEMO_PASSWORD, defaultAccounts, defaultProfiles, migrateAccess,
   type Account, type AccessLog, type Profile,
 } from "./access";
-import { readStore, writeStore } from "./supabase-server";
+import { readStore, readStoreCached, writeStore } from "./supabase-server";
 
 export const SESSION_COOKIE = "pinnacle_session";
 const pwTag = (hash: string) => crypto.createHash("sha256").update(hash).digest("base64url").slice(0, 16);
@@ -147,7 +147,7 @@ export function dedupeUserIds(state: AccessState): { state: AccessState; changed
 }
 
 export async function ensureAccessState(): Promise<AccessState> {
-  const existing = await readStore<AccessState>("access");
+  const existing = await readStoreCached<AccessState>("access");
   if (existing) {
     const migrated = migrateAccess(existing);
     const d = dedupeUserIds(migrated);

@@ -8,6 +8,8 @@
  *           guard() then checks every single change against the person's permissions.
  */
 import { effectivePerm, type Account, type ModulePerm, type Profile } from "./access";
+import { createHash } from "node:crypto";
+import { idOf, isIdList } from "./record-id";
 
 export type Viewer = {
   id: string;
@@ -40,16 +42,10 @@ const lvl = (v: Viewer, slug: string) => v.perm(slug).level;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === "object" && !Array.isArray(x);
 /** Compare two values, ignoring the order of object keys. */
 const canon = (x: unknown): string => JSON.stringify(x, (_k, val) => (isObj(val) ? Object.fromEntries(Object.keys(val).sort().map((k) => [k, val[k]])) : val));
+export { canon as canonical };
 const same = (a: unknown, b: unknown) => a === b || canon(a) === canon(b);
 
-/** The id used to match records between saves. */
-export function idOf(x: unknown): string | undefined {
-  if (!isObj(x)) return undefined;
-  // Attendance punches have no id of their own: one per employee per day.
-  if (x.id === undefined && typeof x.employeeId === "string" && typeof x.date === "string") return `${x.employeeId}|${x.date}`;
-  const id = x.id ?? x.code ?? x.month ?? x.employeeId;
-  return typeof id === "string" || typeof id === "number" ? String(id) : undefined;
-}
+export { idOf };
 /** Small stable string hash (djb2) → base36, used to give a repeating id a new, unique value. */
 function shortHash(s: string): string {
   let h = 5381;
@@ -87,12 +83,6 @@ export function repairDuplicateIds(data: unknown): unknown {
   return changed ? out : data;
 }
 
-/** A list of records that each have their own, unique id (so they can be merged one by one). */
-const isIdList = (a: unknown): a is Obj[] => {
-  if (!Array.isArray(a) || a.length === 0) return false;
-  const ids = a.map(idOf);
-  return ids.every((x) => x !== undefined) && new Set(ids).size === ids.length;
-};
 /** Both sides must be mergeable lists (or missing/empty) to merge record by record. */
 const mergeable = (...xs: unknown[]) => xs.some(isIdList) && xs.every((x) => x === undefined || (Array.isArray(x) && (x.length === 0 || isIdList(x))));
 
@@ -156,6 +146,14 @@ export function redact(store: string, data: unknown, v: Viewer): unknown {
     if (Array.isArray(d.requests)) d.requests = (d.requests as Obj[]).filter((r) => involves(r, v.id));
   }
   return d;
+}
+
+/** The tag that goes with a copy of a store: when it last changed + who is looking (what they may see). */
+export function whoHash(v: Viewer): string {
+  return createHash("sha1").update(JSON.stringify([v.id, v.profile, v.account, v.dept, v.isSA, v.seesSalary])).digest("hex");
+}
+export function etagFor(stamp: string | null, v: Viewer): string {
+  return `"${stamp ?? "none"}.${whoHash(v)}"`;
 }
 
 /* ───────────────────────────── SAVING ───────────────────────────── */
