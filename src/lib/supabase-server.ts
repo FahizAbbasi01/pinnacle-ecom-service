@@ -32,6 +32,14 @@ export async function readStore<T>(key: string): Promise<T | null> {
 }
 
 /** Read a store together with its version (last saved time), for safe compare-and-save. */
+/** Only the 'last changed' stamp of a store – tiny, so a 'has anything changed?' check costs almost no data. */
+export async function readStoreStamp(key: string): Promise<string | null> {
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb.from("portal_state").select("updated_at").eq("key", key).maybeSingle();
+  if (error) throw error;
+  return (data?.updated_at as string | undefined) ?? null;
+}
+
 export async function readStoreVersioned<T>(key: string): Promise<{ data: T | null; version: string | null }> {
   const sb = getSupabaseAdmin();
   const { data, error } = await sb.from("portal_state").select("data, updated_at").eq("key", key).maybeSingle();

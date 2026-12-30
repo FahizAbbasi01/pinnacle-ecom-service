@@ -17,6 +17,7 @@ export function checkRemoteMode(): Promise<boolean> {
 
 /** What the server last gave each store – sent with every save so only real changes are applied. */
 const bases = new Map<string, unknown>();
+const etags = new Map<string, string>();
 const canon = (x: unknown): string => JSON.stringify(x, (_k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, (v as Record<string, unknown>)[k]])) : v));
 
 export async function loadStoreState<T>(storeKey: string, localKey: string, remote: boolean): Promise<T | null> {
@@ -33,6 +34,8 @@ export async function loadStoreState<T>(storeKey: string, localKey: string, remo
     if (!res.ok) return null;
     const json = (await res.json()) as { data?: T | null };
     if (json.data != null) bases.set(storeKey, json.data);
+    const tag = res.headers.get("ETag");
+    if (tag) etags.set(storeKey, tag);
     return json.data ?? null;
   } catch {
     return null;
@@ -44,7 +47,7 @@ export async function loadStoreState<T>(storeKey: string, localKey: string, remo
  * has no save waiting, hand the new copy to `onChange` so the screen updates without a manual refresh.
  * Returns an unsubscribe function. Does nothing in sample (local) mode.
  */
-export function subscribeStoreState<T>(storeKey: string, remote: boolean, onChange: (data: T) => void, everyMs = 12_000): () => void {
+export function subscribeStoreState<T>(storeKey: string, remote: boolean, onChange: (data: T) => void, everyMs = 60_000): () => void {
   if (!remote || typeof window === "undefined") return () => {};
   let stopped = false;
   let inFlight = false;
@@ -54,10 +57,14 @@ export function subscribeStoreState<T>(storeKey: string, remote: boolean, onChan
     if (timers.has(storeKey)) return; // a local save is pending – don't overwrite the person's work
     inFlight = true;
     try {
-      const res = await fetch(`/api/state/${encodeURIComponent(storeKey)}`, { cache: "no-store" });
+      const tag = etags.get(storeKey);
+      const res = await fetch(`/api/state/${encodeURIComponent(storeKey)}`, { cache: "no-store", headers: tag ? { "If-None-Match": tag } : {} });
+      if (res.status === 304) return; // nothing changed – no data was sent
       if (!res.ok) return;
+      const newTag = res.headers.get("ETag");
       const json = (await res.json()) as { data?: T | null };
       if (stopped || json.data == null) return;
+      if (newTag) etags.set(storeKey, newTag);
       if (timers.has(storeKey)) return; // the person started editing while we fetched
       const base = bases.get(storeKey);
       if (base !== undefined && canon(base) === canon(json.data)) return; // nothing new
@@ -116,6 +123,7 @@ export function persistStoreState<T>(storeKey: string, localKey: string, data: T
       const base = bases.get(storeKey);
       if (base !== undefined && canon(base) === canon(data)) return; // nothing new to save
       try {
+        etags.delete(storeKey); // our own save changes the server copy – the next poll must fetch fresh data
         const res = await fetch(`/api/state/${encodeURIComponent(storeKey)}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },

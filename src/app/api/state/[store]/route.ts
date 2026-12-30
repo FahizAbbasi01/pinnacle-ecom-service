@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { appendAudit, deleteStore, isSupabaseConfigured, readStore, readStoreVersioned, writeStore, writeStoreIf } from "@/lib/supabase-server";
+import { appendAudit, deleteStore, isSupabaseConfigured, readStore, readStoreStamp, readStoreVersioned, writeStore, writeStoreIf } from "@/lib/supabase-server";
 import { getSessionAccount, isSuperAdminAccount, mergeAndHashPasswords, sanitizeAccessState, type AccessState } from "@/lib/server-auth";
 import { guard, makeViewer, merge3, redact, repairDuplicateIds, type Viewer } from "@/lib/server-policy";
 
@@ -12,25 +13,49 @@ const MAX_AUDIT = 40;
 
 type Ctx = { params: Promise<{ store: string }> };
 
+/** Who is in which department – kept for a minute, so every request doesn't re-read the whole HR data. */
+let deptCache: { at: number; map: Map<string, string | undefined> } | null = null;
+async function deptOf(employeeId: string): Promise<string | undefined> {
+  if (!deptCache || Date.now() - deptCache.at > 60_000) {
+    const hr = await readStore<{ employees?: { id: string; department?: string }[] }>("hr");
+    deptCache = { at: Date.now(), map: new Map((hr?.employees ?? []).map((e) => [e.id, e.department])) };
+  }
+  return deptCache.map.get(employeeId);
+}
+
 async function viewerFor(): Promise<{ viewer: Viewer; access: AccessState } | null> {
   const s = await getSessionAccount();
   if (!s) return null;
-  const hr = await readStore<{ employees?: { id: string; department?: string }[] }>("hr");
-  const dept = hr?.employees?.find((e) => e.id === s.account.employeeId)?.department;
+  const dept = await deptOf(s.account.employeeId);
   return { viewer: makeViewer(s.account, s.access.profiles, dept), access: s.access };
 }
 
 /** Load a store – only the records and fields this person may see. */
-export async function GET(_: Request, context: Ctx) {
+/** Send the data with an ETag; if the caller already has this exact copy, send nothing (304). */
+function tagged(req: Request, body: unknown) {
+  const text = JSON.stringify(body);
+  const etag = `"${createHash("sha1").update(text).digest("hex")}"`;
+  if (req.headers.get("if-none-match") === etag) return new NextResponse(null, { status: 304, headers: { ETag: etag } });
+  return new NextResponse(text, { status: 200, headers: { "content-type": "application/json", ETag: etag, "Cache-Control": "private, no-store" } });
+}
+
+export async function GET(req: Request, context: Ctx) {
   if (!isSupabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
   const { store } = await context.params;
   if (!STORES.has(store)) return NextResponse.json({ error: "Unknown store." }, { status: 404 });
   try {
     const who = await viewerFor();
     if (!who) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-    if (store === "access") return NextResponse.json({ data: sanitizeAccessState(who.access) });
+    if (store === "access") return tagged(req, { data: sanitizeAccessState(who.access) });
+    // Cheap check first: if nothing changed since the caller's copy, answer 304 without reading the data at all.
+    const v = who.viewer;
+    const stamp = await readStoreStamp(store);
+    const who_ = createHash("sha1").update(JSON.stringify([v.id, v.profile, v.account, v.dept, v.isSA, v.seesSalary])).digest("hex");
+    const etag = `"${stamp ?? "none"}.${who_}"`;
+    if (stamp && req.headers.get("if-none-match") === etag) return new NextResponse(null, { status: 304, headers: { ETag: etag } });
     const data = await readStore<unknown>(store);
-    return NextResponse.json({ data: data === null ? null : redact(store, data, who.viewer) });
+    const text = JSON.stringify({ data: data === null ? null : redact(store, data, v) });
+    return new NextResponse(text, { status: 200, headers: { "content-type": "application/json", ETag: etag, "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json({ error: "Failed to load data." }, { status: 500 });
   }
