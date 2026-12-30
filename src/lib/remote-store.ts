@@ -167,3 +167,8 @@ export async function resetStoreState(storeKey: string, localKey: string, remote
     await fetch(`/api/state/${encodeURIComponent(storeKey)}`, { method: "DELETE" });
   } catch {}
 }
+
+/** True while a save is waiting its turn (used for the button spinner). */
+export function hasPendingSaves(): boolean {
+  return timers.size > 0;
+}

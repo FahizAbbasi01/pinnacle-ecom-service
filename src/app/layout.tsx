@@ -9,6 +9,7 @@ import { RequestsProvider } from "@/components/requests-store";
 import { BillingProvider } from "@/components/billing-store";
 import { PayrollProvider } from "@/components/payroll-store";
 import { OpsProvider } from "@/components/ops-store";
+import { ButtonLoading } from "@/components/button-loading";
 
 export const metadata: Metadata = {
   title: "Pinnacle Office",
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="antialiased">
+        <ButtonLoading />
         <RoleProvider>
           <OfficeProvider>
             <HRProvider>
