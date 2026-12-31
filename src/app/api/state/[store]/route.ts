@@ -82,6 +82,8 @@ export async function PUT(req: Request, context: Ctx) {
         await appendAudit(viewer.id, store, "create", `Started ${store}`, { ip: ipOf(req) });
         return NextResponse.json({ ok: true, data: body.data, etag: etagFor(first, viewer) });
       }
+      // A save with no base copy means the sender never saw the stored data (a failed load). Refuse – it could wipe everything.
+      if (body.base === undefined) return NextResponse.json({ error: "Please reload the page, then try again. Nothing was changed." }, { status: 409 });
       // Heal any records that share an id (same id = the list can't be merged, which would block the save).
       const base = repairDuplicateIds(body.base ?? redact(store, current, viewer));
       const { value, changes } = merge3(base, repairDuplicateIds(body.data), repairDuplicateIds(current));

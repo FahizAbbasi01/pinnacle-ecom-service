@@ -22,6 +22,8 @@ const bases = new Map<string, unknown>();
 const etags = new Map<string, string>();
 /** The tag of the exact copy kept in `bases` (the server uses it to see that nobody saved in between). */
 const baseTags = new Map<string, string>();
+/** Stores the server told us are genuinely empty (never saved). Only these may be saved without a base copy. */
+const knownEmpty = new Set<string>();
 const canon = (x: unknown): string => JSON.stringify(x, (_k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, (v as Record<string, unknown>)[k]])) : v));
 
 type Rec = Record<string, unknown>;
@@ -65,8 +67,9 @@ export async function loadStoreState<T>(storeKey: string, localKey: string, remo
   }
   try {
     const res = await fetch(`/api/state/${encodeURIComponent(storeKey)}`, { cache: "no-store" });
-    if (!res.ok) return null;
+    if (!res.ok) return null; // load failed: NOT the same as "empty" – nothing may be saved from this screen yet
     const json = (await res.json()) as { data?: T | null };
+    if (json.data == null) knownEmpty.add(storeKey);
     const tag = res.headers.get("ETag");
     if (json.data != null) { bases.set(storeKey, json.data); if (tag) baseTags.set(storeKey, tag); else baseTags.delete(storeKey); }
     if (tag) etags.set(storeKey, tag);
@@ -188,6 +191,9 @@ export function persistStoreState<T>(storeKey: string, localKey: string, data: T
       if (latest.get(storeKey)?.data !== data) return; // a newer save is on its way
       const base = bases.get(storeKey);
       if (base !== undefined && canon(base) === canon(data)) return; // nothing new to save
+      // We never received the server's copy (the load failed) and the server did not say it is empty: saving now would
+      // overwrite real data with an empty screen. Do nothing; the next check brings the real data in.
+      if (base === undefined && !knownEmpty.has(storeKey)) return;
       try {
         etags.delete(storeKey); // our own save changes the server copy – the answer below brings the new tag
         // Send only what changed (not the whole store), and the tag of the copy this save starts from.
