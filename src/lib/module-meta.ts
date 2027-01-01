@@ -52,6 +52,7 @@ export const MODULE_TONE: Record<string, Tone> = {
   help: "sky",
   "settings/audit": "slate",
   "settings/backups": "emerald",
+  "settings/trash": "rose",
   "settings/import": "amber",
 };
 
@@ -87,6 +88,9 @@ export const MODULE_HELP: Record<string, { all?: string } & Partial<Record<Role,
   },
   "settings/backups": {
     all: "A full copy of the portal is saved every night at 2 AM to a separate cloud. Daily copies are kept 90 days and monthly copies 7 years.",
+  },
+  "settings/trash": {
+    all: "Deleted leads, clients, complaints, tasks, projects, expenses and inventory wait here for 2 days. Restore one, or delete it for good.",
   },
   "settings/import": {
     all: "Add many employees or clients at once from a CSV file. Download the template, fill it in Excel, then upload it.",

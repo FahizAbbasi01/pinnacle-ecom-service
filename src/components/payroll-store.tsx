@@ -12,7 +12,7 @@ import {
 } from "@/lib/payroll-types";
 import { calcSalary } from "@/lib/salary";
 import { firstPayMonth } from "@/lib/policy";
-import { dt, monthDays, ymd } from "@/lib/dates";
+import { dt, monthDays, parseYmd, ymd } from "@/lib/dates";
 import { pkr } from "@/lib/format";
 import { useRole } from "./role-context";
 import { useHR } from "./hr-store";
@@ -178,8 +178,12 @@ export function PayrollProvider({ children }: { children: React.ReactNode }) {
         punchIn: (d) => hr.punchOf(e.id, d)?.checkIn, punchOut: (d) => hr.punchOf(e.id, d)?.checkOut, status: (d) => hr.statusOf(e.id, d), shortLeave: (d) => hr.shortLeaveOn(e.id, d),
       });
       const days = { working: sal.workingDays, present: 0, late: 0, absent: 0, leave: 0 };
+      const holidaySet = new Set(holidays);
       for (const d of monthDays(y, m - 1)) {
         if (d > upTo) break;
+        if (!d.startsWith(month)) continue; // only days of this month
+        // Only working days count (not weekly offs or holidays) so "present" can never exceed "working days".
+        if (!office.policy.workingDays.includes(parseYmd(d).getDay()) || holidaySet.has(d)) continue;
         const st = hr.statusOf(e.id, d);
         if (st === "present") days.present++;
         else if (st === "late") { days.present++; days.late++; }

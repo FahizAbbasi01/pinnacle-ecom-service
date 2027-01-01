@@ -119,7 +119,8 @@ export default function NewDocPage() {
     if (kind === "invoice" && !confirm) { setConfirm(true); return; }
     let customer = { ...cust, name: cust.name.trim(), phone: cust.phone, city: cust.city.trim() };
     if (!clientId) {
-      const id = crm.addClient({ name: customer.name, phone: customer.phone, whatsapp: customer.phone, cnic: "", city: customer.city, address: customer.address ?? "", businessName: customer.business ?? "", businessPhone: "", businessAddress: customer.address ?? "" });
+      const known = crm.clientByPhone(customer.phone); // same number = same client: reuse it
+      const id = known?.id ?? crm.addClient({ name: customer.name, phone: customer.phone, whatsapp: customer.phone, cnic: "", city: customer.city, address: customer.address ?? "", businessName: customer.business ?? "", businessPhone: "", businessAddress: customer.address ?? "" });
       customer = { ...customer, clientId: id };
     }
     const body = {

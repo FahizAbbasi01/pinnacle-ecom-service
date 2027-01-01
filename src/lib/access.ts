@@ -56,6 +56,7 @@ export const PERM_MODULES: { slug: string; label: string; group: string; scoped:
   { slug: "settings/billing", label: "Billing Settings", group: "System", scoped: false },
   { slug: "settings/audit", label: "Audit Log", group: "System", scoped: false },
   { slug: "settings/backups", label: "Backups", group: "System", scoped: false },
+  { slug: "settings/trash", label: "Trash", group: "System", scoped: false },
   { slug: "settings/import", label: "Import Data", group: "System", scoped: false },
 ];
 
@@ -108,7 +109,7 @@ export function defaultProfiles(): Profile[] {
       description: "Executive manager. Runs CRM and HR day to day, creates and corrects salaries.",
       perms: {
         ...all(3),
-        "requests": P(2, "all"), "hrm/payroll": P(3), "hrm/dues": P(1), "settings/policy": NONE, "settings/roles": NONE, "settings/billing": P(1), "settings/audit": NONE, "settings/backups": NONE, "settings/import": NONE, "reports": P(1),
+        "requests": P(2, "all"), "hrm/payroll": P(3), "hrm/dues": P(1), "settings/policy": NONE, "settings/roles": NONE, "settings/billing": P(1), "settings/audit": NONE, "settings/backups": NONE, "settings/trash": NONE, "settings/import": NONE, "reports": P(1),
       },
     },
     {
@@ -197,7 +198,7 @@ export function migrateAccess<T extends { profiles: Profile[]; version?: number 
         if (p.id === "admin" || p.id === "accounts") p = { ...p, perms: { ...p.perms, reports: { level: 1, scope: "all" } } };
         if (p.id === "supervisor") p = { ...p, perms: { ...p.perms, reports: { level: 1, scope: "dept" } } };
       }
-      if (p.id === "admin") p = { ...p, perms: { ...p.perms, "settings/audit": { level: 0, scope: "all" }, "settings/backups": { level: 0, scope: "all" }, "settings/import": { level: 0, scope: "all" } } };
+      if (p.id === "admin") p = { ...p, perms: { ...p.perms, "settings/audit": { level: 0, scope: "all" }, "settings/backups": { level: 0, scope: "all" }, "settings/trash": { level: 0, scope: "all" }, "settings/import": { level: 0, scope: "all" } } };
     }
     // v6: Payroll update – Admin creates, edits and sees salaries.
     if (v < 6 && p.id === "admin") p = { ...p, salary: true, perms: { ...p.perms, "hrm/payroll": { level: 3, scope: "all" } } };

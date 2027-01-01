@@ -139,7 +139,8 @@ export default function ClientsPage() {
           title="Add client"
           initial={emptyClient}
           onClose={() => setAdding(false)}
-          onSave={(d) => { const id = crm.addClient(d); setAdding(false); router.push(`/crm/clients/${id}`); }}
+          phoneTaken={(ph) => { const x = crm.clientByPhone(ph); return x ? `This number already exists (${x.name}).` : undefined; }}
+          onSave={(d) => { const id = crm.addClient(d); if (!id) return; setAdding(false); router.push(`/crm/clients/${id}`); }}
         />
       )}
     </>

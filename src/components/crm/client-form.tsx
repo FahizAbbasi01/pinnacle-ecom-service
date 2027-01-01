@@ -21,12 +21,15 @@ export function validateClient(c: ClientDraft) {
   return e;
 }
 
-export function ClientFormModal({ initial, title, onSave, onClose }: {
+export function ClientFormModal({ initial, title, onSave, onClose, phoneTaken }: {
   initial: ClientDraft; title: string; onSave: (c: ClientDraft) => void; onClose: () => void;
+  /** Returns a message when this number already belongs to another client. */
+  phoneTaken?: (phone: string) => string | undefined;
 }) {
   const [c, setC] = useState(initial);
   const [tried, setTried] = useState(false);
-  const errors = tried ? validateClient(c) : {};
+  const check = (x: ClientDraft) => { const e = validateClient(x); if (!e.phone) { const m = phoneTaken?.(x.phone); if (m) e.phone = m; } return e; };
+  const errors = tried ? check(c) : {};
   const set = (k: keyof ClientDraft, v: string) => setC({ ...c, [k]: v });
 
   return (
@@ -36,7 +39,7 @@ export function ClientFormModal({ initial, title, onSave, onClose }: {
       onClose={onClose}
       footer={<>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button onClick={() => { setTried(true); if (!Object.keys(validateClient(c)).length) onSave(c); }}>Save client</Button>
+        <Button onClick={() => { setTried(true); if (!Object.keys(check(c)).length) onSave(c); }}>Save client</Button>
       </>}
     >
       <div className="grid gap-3 sm:grid-cols-2">

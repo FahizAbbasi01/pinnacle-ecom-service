@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { ArrowLeft, Lock, MessageCircle, Phone, UserCheck, XCircle, Check } from "lucide-react";
 import { useCRM } from "@/components/crm-store";
+import { DeleteButton } from "@/components/delete-button";
 import { useActor, PersonSelect, waLink } from "@/components/crm/common";
 import { Button, Field, Input, Loading, Select, Textarea } from "@/components/forms";
 import { Badge, Card, Empty } from "@/components/ui";
@@ -69,6 +70,7 @@ export default function LeadPage({ params }: { params: Promise<{ id: string }> }
           <div className="flex w-full gap-2 sm:w-auto">
             <a href={`tel:${l.phone}`} className="flex-1"><Button variant="secondary" className="w-full"><Phone size={14} /> Call</Button></a>
             <a href={waLink(l.phone)} target="_blank" rel="noreferrer" className="flex-1"><Button variant="secondary" className="w-full"><MessageCircle size={14} /> WhatsApp</Button></a>
+            <DeleteButton size="md" what={`Lead ${l.clientName} (${l.phone})`} onConfirm={() => { crm.deleteLeads([l.id], me); router.push("/crm/leads"); }} />
           </div>
         </div>
         <div className="mt-4 rounded-xl bg-brand-50/70 p-3 ring-1 ring-brand-100">

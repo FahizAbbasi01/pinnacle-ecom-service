@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, Check, CheckCircle2, Download, Lock, Plus, Receipt, Settings2, Wallet, X } from "lucide-react";
 import { useOps } from "@/components/ops-store";
 import { useRole } from "@/components/role-context";
+import { DeleteButton } from "@/components/delete-button";
 import { useActor, PersonSelect, Pills, SearchInput, downloadCsv } from "@/components/crm/common";
 import { AttachPicker, AttachmentList } from "@/components/requests/common";
 import { ApprovalTrail, StageBadge } from "@/components/hr/common";
@@ -236,6 +237,7 @@ export default function ExpensesPage() {
                           {e.stage === "approved" && !e.paid && isFull && (
                             <Button size="sm" variant="secondary" onClick={() => ops.markExpensePaid(e.id, me)}><Wallet size={13} /> Mark paid</Button>
                           )}
+                          <DeleteButton what={`Expense ${e.id} – ${e.title}`} onConfirm={() => ops.deleteExpense(e.id, me)} />
                         </div>
                       </div>
                     </div>

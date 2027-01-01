@@ -17,6 +17,7 @@ import { dt, ymd } from "@/lib/dates";
 import { pkr } from "@/lib/format";
 import { useRole } from "./role-context";
 import { useOffice } from "./office-store";
+import { isFresh, moveToTrash, restoreFromTrash, type TrashItem } from "@/lib/trash";
 import { loadStoreState, persistStoreState, resetStoreState, subscribeStoreState } from "@/lib/remote-store";
 
 const KEY = "pinnacle.ops.v1";
@@ -30,6 +31,8 @@ type State = {
   expenses: ExpenseItem[];
   expenseSettings: ExpenseSettings;
   seq: number;
+  /** Deleted records (kept for a few days). Only the Super Admin receives this list. */
+  trash?: TrashItem[];
 };
 
 function fresh(now: Date): State {
@@ -59,7 +62,13 @@ type Ctx = State & {
   addTask: (t: NewTask) => string;
   updateTask: (id: string, patch: Partial<TaskItem>) => void;
   addTaskUpdate: (id: string, byId: string, text: string, status?: TaskStatus, currentValue?: number) => void;
-  deleteTask: (id: string) => void;
+  deleteTask: (id: string, by?: string) => void;
+  deleteProject: (id: string, by?: string) => void;
+  deleteExpense: (id: string, by?: string) => void;
+  deleteInventoryItem: (id: string, by?: string) => void;
+  trashItems: TrashItem[];
+  restoreTrash: (trashId: string) => void;
+  purgeTrash: (trashId: string | "all") => void;
   // Projects
   project: (id: string) => ProjectItem | undefined;
   addProject: (p: NewProject) => string;
@@ -88,7 +97,7 @@ type Ctx = State & {
 const OpsContext = createContext<Ctx | null>(null);
 
 export function OpsProvider({ children }: { children: React.ReactNode }) {
-  const { now, ready, remoteMode, emptyStart, sessionId } = useRole();
+  const { now, ready, remoteMode, emptyStart, sessionId, isOwner } = useRole();
   const office = useOffice();
   const [state, setState] = useState<State | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -124,6 +133,12 @@ export function OpsProvider({ children }: { children: React.ReactNode }) {
   }, [hydrated, remoteMode, sessionId]);
 
   const update = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
+
+  // Only the Super Admin holds the Trash list, so only the Super Admin's screen clears what is older than 2 days.
+  useEffect(() => {
+    if (!isOwner || !state?.trash?.some((t) => !isFresh(t))) return;
+    setState((s) => (s ? { ...s, trash: (s.trash ?? []).filter((t) => isFresh(t)) } : s));
+  }, [isOwner, state?.trash]);
 
   const value = useMemo<Ctx | null>(() => {
     if (!state || !now) return null;
@@ -172,7 +187,13 @@ export function OpsProvider({ children }: { children: React.ReactNode }) {
           };
         }),
       })),
-      deleteTask: (id) => update((st) => ({ ...st, tasks: st.tasks.filter((t) => t.id !== id) })),
+      deleteTask: (id, by) => update((st) => moveToTrash(st, "tasks", [id], "Task", (r: TaskItem) => `${r.id} ${r.title}`, by ?? sessionId ?? "")),
+      deleteProject: (id, by) => update((st) => moveToTrash(st, "projects", [id], "Project", (r: ProjectItem) => `${r.id} ${r.name}`, by ?? sessionId ?? "")),
+      deleteExpense: (id, by) => update((st) => moveToTrash(st, "expenses", [id], "Expense", (r: ExpenseItem) => `${r.id} ${r.title} (Rs ${r.amount})`, by ?? sessionId ?? "")),
+      deleteInventoryItem: (id, by) => update((st) => moveToTrash(st, "inventory", [id], "Inventory item", (r: InventoryItem) => `${r.id} ${r.name}`, by ?? sessionId ?? "")),
+      trashItems: (state.trash ?? []).filter((t) => isFresh(t)),
+      restoreTrash: (trashId) => update((st) => restoreFromTrash(st, trashId)),
+      purgeTrash: (trashId) => update((st) => ({ ...st, trash: trashId === "all" ? [] : (st.trash ?? []).filter((t) => t.id !== trashId) })),
 
       // ---- Projects ----
       project: (id) => state.projects.find((p) => p.id === id),

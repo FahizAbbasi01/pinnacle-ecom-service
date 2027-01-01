@@ -6,6 +6,7 @@ import type { EmployeeProfile, EmploymentType, FilingStatus } from "@/lib/hr-typ
 import type { Employee } from "@/lib/types";
 import type { Role } from "@/lib/roles";
 import { useRole } from "../role-context";
+import { samePhone } from "@/lib/phone";
 import { useActor } from "../crm/common";
 import { age } from "@/lib/dates";
 import { Button, Field, Input, Select, Textarea } from "../forms";
@@ -90,10 +91,17 @@ export function EmployeeForm({ initial, role, now, today, onSave, onCancel }: {
   const salaryLockedForMe = !isSA && initial.salaryLocked;
   const supervisors = employees.filter((x) => x.id !== initial.id && /lead|manager|supervisor|head|ceo/i.test(x.designation));
 
+  // The contact number must be unique: no two employees may share one.
+  const check = (x: Draft) => {
+    const errs = validate(x, now, seesSalary);
+    const other = employees.find((o) => o.id !== initial.id && samePhone(o.phone, x.phone));
+    if (other && !errs.phone) errs.phone = `This number already exists (${other.name}).`;
+    return errs;
+  };
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     const next = { ...d, [k]: v };
     setD(next);
-    if (tried) setErrors(validate(next, now, seesSalary));
+    if (tried) setErrors(check(next));
   };
   const text = (k: keyof Draft) => ({
     value: String(d[k] ?? ""),
@@ -104,7 +112,7 @@ export function EmployeeForm({ initial, role, now, today, onSave, onCancel }: {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setTried(true);
-    const errs = validate(d, now, seesSalary);
+    const errs = check(d);
     setErrors(errs);
     if (Object.keys(errs).length) {
       document.querySelector(`[name="${Object.keys(errs)[0]}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });

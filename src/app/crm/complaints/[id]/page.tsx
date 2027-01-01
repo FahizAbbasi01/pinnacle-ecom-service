@@ -4,6 +4,8 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { ArrowLeft, Lock, MessageCircle, Phone, Send } from "lucide-react";
 import { useCRM } from "@/components/crm-store";
+import { DeleteButton } from "@/components/delete-button";
+import { useRouter } from "next/navigation";
 import { useActor, PersonSelect, waLink } from "@/components/crm/common";
 import { PriorityBadge, SlaTimer, slaText } from "@/components/crm/sla";
 import { Button, Field, Loading, Select, Textarea } from "@/components/forms";
@@ -14,6 +16,7 @@ import { fmtDt, dt } from "@/lib/dates";
 export default function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const crm = useCRM();
+  const router = useRouter();
   const { me, nameOf, ticketPeople, can, inScope } = useActor();
   const canUpdate = can("crm/complaints", 2);
   const isFull = can("crm/complaints", 3);
@@ -90,6 +93,7 @@ export default function TicketPage({ params }: { params: Promise<{ id: string }>
             {isFull && active && (
               <Button variant="secondary" className="w-full" onClick={() => crm.addTicketNote(t.id, { byId: me, text: "Closed directly by management" }, "closed")}>Close ticket now</Button>
             )}
+            <DeleteButton size="md" className="w-full" what={`Complaint ${t.id}`} onConfirm={() => { crm.deleteTicket(t.id, me); router.push("/crm/complaints"); }} />
           </div>
         </Card>
         <Card title={`Activity (${t.notes.length + 1})`} className="lg:col-span-3">

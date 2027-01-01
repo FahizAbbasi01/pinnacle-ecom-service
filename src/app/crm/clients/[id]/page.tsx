@@ -149,7 +149,7 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
       </div>
 
       {editing && (
-        <ClientFormModal title="Edit client" initial={c} onClose={() => setEditing(false)} onSave={(d) => { crm.saveClient({ ...c, ...d }); setEditing(false); }} />
+        <ClientFormModal title="Edit client" initial={c} phoneTaken={(ph) => { const x = crm.clientByPhone(ph, c.id); return x ? `This number already exists (${x.name}).` : undefined; }} onClose={() => setEditing(false)} onSave={(d) => { crm.saveClient({ ...c, ...d }); setEditing(false); }} />
       )}
       {merging && (
         <Modal
@@ -169,14 +169,14 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
       )}
       {deleting && (
         <Modal
-          title="Delete client permanently?"
+          title="Move client to Trash?"
           onClose={() => setDeleting(false)}
           footer={<>
             <Button variant="secondary" onClick={() => setDeleting(false)}>Cancel</Button>
-            <Button variant="danger" onClick={() => { crm.deleteClient(c.id); router.push("/crm/clients"); }}>Delete permanently</Button>
+            <Button variant="danger" onClick={() => { crm.deleteClient(c.id); router.push("/crm/clients"); }}>Move to Trash</Button>
           </>}
         >
-          <p className="text-[13px] text-slate-600">This removes the profile. Its leads and tickets stay but are no longer linked. This can&apos;t be undone – use <b>Archive</b> to hide the client and keep the history.</p>
+          <p className="text-[13px] text-slate-600">The profile moves to Trash for 2 days (Settings → Trash) and can be restored, with its links. Its leads and tickets stay. Use <b>Archive</b> to only hide the client.</p>
         </Modal>
       )}
     </>

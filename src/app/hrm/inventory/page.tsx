@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, Boxes, Check, Download, Lock, PackageCheck, PackagePlus, Plus, RotateCcw, Send, X } from "lucide-react";
 import { useOps } from "@/components/ops-store";
+import { DeleteButton } from "@/components/delete-button";
 import { useActor, PersonSelect, SearchInput, downloadCsv } from "@/components/crm/common";
 import { useQueryAction } from "@/components/quick-actions";
 import { Button, Field, Input, Loading, Modal, Select, Tabs, Textarea } from "@/components/forms";
@@ -229,6 +230,7 @@ export default function InventoryPage() {
                         <div className="flex gap-1.5 print:hidden">
                           <Button size="sm" variant="secondary" onClick={() => setRestock({ item: x, qty: 1, note: "" })}>+ Stock</Button>
                           <Button size="sm" disabled={avail === 0} onClick={() => setIssueModal({ itemId: x.id, employeeId: "", qty: 1, serialTag: "", condition: "Good", note: "", tried: false })}>Issue</Button>
+                          <DeleteButton what={`Inventory item ${x.id} – ${x.name}`} onConfirm={() => ops.deleteInventoryItem(x.id, me)} />
                         </div>
                       )}
                     </div>

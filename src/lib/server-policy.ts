@@ -127,6 +127,7 @@ function redactEmployee(v: Viewer, e: Obj): Obj {
 export function redact(store: string, data: unknown, v: Viewer): unknown {
   if (!isObj(data) || v.isSA) return data;
   const d: AnyState = { ...data };
+  delete d.trash; // deleted records are for the Super Admin only
   if (store === "hr") {
     if (Array.isArray(d.employees)) d.employees = (d.employees as Obj[]).map((e) => redactEmployee(v, e));
     if (Array.isArray(d.profileChanges) && lvl(v, "hrm/employees") < 2) d.profileChanges = (d.profileChanges as Obj[]).filter((x) => involves(x, v.id));

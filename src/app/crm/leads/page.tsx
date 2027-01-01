@@ -1,5 +1,6 @@
 "use client";
 
+import { useRole } from "@/components/role-context";
 import { useQueryAction } from "@/components/quick-actions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,6 +21,8 @@ type View = "all" | "due" | "overdue" | LeadStatus;
 
 export default function LeadsPage() {
   const crm = useCRM();
+  const { isOwner, viewingAs } = useRole();
+  const [dupAsk, setDupAsk] = useState(false);
   const office = useOffice();
   /** "Interested in" choices come from the Service Charges list, so new services appear here automatically. */
   const SERVICES = [...(office?.services.map((x) => x.name) ?? []), "Other"];
@@ -68,7 +71,7 @@ export default function LeadsPage() {
   const conv = base.length ? Math.round((count("converted") / base.length) * 100) : 0;
   const errs = {
     clientName: !draft.clientName.trim() ? "Client name is required" : "",
-    phone: !PHONE_RE.test(draft.phone) ? "Use format 0300-1234567" : "",
+    phone: !PHONE_RE.test(draft.phone) ? "Use format 0300-1234567" : crm.leadByPhone(draft.phone) ? `This number already exists (${crm.leadByPhone(draft.phone)?.clientName}).` : "",
     interest: !draft.interest ? "Pick a service" : "",
   };
 
@@ -80,6 +83,7 @@ export default function LeadsPage() {
       source: draft.source, sourceNote: draft.sourceNote.trim(), interest: draft.interest, interestNote: draft.interestNote.trim() || undefined,
       agentId: own ? me : draft.agentId || undefined,
     }, me);
+    if (!id) return; // the number already exists (the error is shown on the form)
     setAdding(false);
     router.push(`/crm/leads/${id}`);
   };
@@ -92,6 +96,7 @@ export default function LeadsPage() {
         right={
           <div className="flex gap-2">
             {isFull && scope("crm/leads") === "all" && <Button variant="secondary" onClick={() => setRulesOpen(true)}><Settings2 size={14} /> <span className="hidden sm:inline">Assignment rules</span></Button>}
+            {isOwner && !viewingAs && crm.repeatedLeadIds.length > 0 && <Button variant="secondary" onClick={() => setDupAsk(true)}><span className="hidden sm:inline">Remove repeated numbers</span><span className="sm:hidden">Repeats</span> ({crm.repeatedLeadIds.length})</Button>}
             {canAdd && <Button onClick={() => { setTried(false); setAdding(true); }}><Plus size={15} /> Add lead</Button>}
           </div>
         }
@@ -210,6 +215,14 @@ export default function LeadsPage() {
             ))}
           </div>
           <div className="mt-4 text-xs text-slate-500">Lead sources: {LEAD_SOURCES.join(", ")}.</div>
+        </Modal>
+      )}
+      {dupAsk && (
+        <Modal title="Remove repeated numbers?" onClose={() => setDupAsk(false)} footer={<>
+          <Button variant="secondary" onClick={() => setDupAsk(false)}>Cancel</Button>
+          <Button variant="danger" onClick={() => { crm.deleteLeads(crm.repeatedLeadIds, me); setDupAsk(false); }}>Move {crm.repeatedLeadIds.length} to Trash</Button>
+        </>}>
+          <p className="text-[13px] text-slate-600"><b>{crm.repeatedLeadIds.length}</b> leads repeat a number that another lead already has. For each number, the lead that has moved on (or the oldest one) is kept. The repeats go to Trash for 2 days, so you can restore any of them from Settings → Trash. Please press <b>Back up now</b> on the Backups page first.</p>
         </Modal>
       )}
     </>

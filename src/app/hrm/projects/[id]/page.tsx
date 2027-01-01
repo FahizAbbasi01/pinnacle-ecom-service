@@ -4,6 +4,8 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { ArrowLeft, BadgeCheck, Check, CheckCircle2, Lock, Plus, Send, X } from "lucide-react";
 import { useOps } from "@/components/ops-store";
+import { DeleteButton } from "@/components/delete-button";
+import { useRouter } from "next/navigation";
 import { useActor, PersonSelect } from "@/components/crm/common";
 import { Button, Field, Input, Loading, Modal, Select, Textarea } from "@/components/forms";
 import { Badge, Card, Empty, Progress } from "@/components/ui";
@@ -13,6 +15,7 @@ import { fmtDate, fmtDt } from "@/lib/dates";
 export default function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const ops = useOps();
+  const router = useRouter();
   const { me, isSA, isAdmin, nameOf, employees, can, inScope } = useActor();
   const [note, setNote] = useState("");
   const [prog, setProg] = useState<string>("");
@@ -47,6 +50,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <Link href="/hrm/projects" className="mb-3 flex w-fit items-center gap-1 text-xs font-medium text-navy-700/60 hover:text-navy-900"><ArrowLeft size={13} /> Projects &amp; Tracking</Link>
+      <div className="mb-3 flex justify-end"><DeleteButton what={`Project ${p.id} – ${p.name}`} onConfirm={() => { ops.deleteProject(p.id, me); router.push("/hrm/projects"); }} /></div>
 
       <div className="mb-4 rounded-2xl border border-navy-100/70 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start gap-3">

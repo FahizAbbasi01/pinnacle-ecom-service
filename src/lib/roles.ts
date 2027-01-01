@@ -4,7 +4,7 @@ import {
   FileText, Tags, HandCoins, BadgePercent, IdCard, CalendarCheck, Wallet,
   ListTodo, FolderKanban, Boxes, Receipt, CheckCheck, HeartHandshake,
   FileSignature, Settings, ShieldCheck, Send, Megaphone, Landmark,
-  BarChart3, History, DatabaseBackup, Upload, LifeBuoy,
+  BarChart3, History, DatabaseBackup, Trash2, Upload, LifeBuoy,
 } from "lucide-react";
 
 export type Role = "superadmin" | "admin" | "employee";
@@ -311,6 +311,11 @@ export const NAV: NavGroup[] = [
         slug: "settings/backups", icon: DatabaseBackup, phase: 7,
         labels: { superadmin: "Backups" },
         summary: { superadmin: "Nightly backups, download a backup, and data retention." },
+      },
+      {
+        slug: "settings/trash", icon: Trash2, phase: 7,
+        labels: { superadmin: "Trash" },
+        summary: { superadmin: "Deleted records wait here for 2 days. Restore or delete for good." },
       },
       {
         slug: "settings/import", icon: Upload, phase: 7,
