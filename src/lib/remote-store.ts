@@ -193,7 +193,7 @@ export function persistStoreState<T>(storeKey: string, localKey: string, data: T
       if (base !== undefined && canon(base) === canon(data)) return; // nothing new to save
       // We never received the server's copy (the load failed) and the server did not say it is empty: saving now would
       // overwrite real data with an empty screen. Do nothing; the next check brings the real data in.
-      if (base === undefined && !knownEmpty.has(storeKey)) return;
+      if (base === undefined && !knownEmpty.has(storeKey) && storeKey !== "access") return; // (roles & logins arrive with the sign-in check, and the server guards them itself)
       try {
         etags.delete(storeKey); // our own save changes the server copy – the answer below brings the new tag
         // Send only what changed (not the whole store), and the tag of the copy this save starts from.
