@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { appendAudit, deleteStore, isSupabaseConfigured, readStore, readStoreStamp, readStoreVersioned, writeStore, writeStoreIfStamp } from "@/lib/supabase-server";
-import { getSessionAccount, isSuperAdminAccount, mergeAndHashPasswords, sanitizeAccessState, type AccessState } from "@/lib/server-auth";
+import { getSessionAccount, hashPassword, isSuperAdminAccount, ensureAccessState, mergeAndHashPasswords, sanitizeAccessState, type AccessState } from "@/lib/server-auth";
 import { viewerFor } from "@/lib/viewer";
 import { canonical as canon, etagFor, guard, merge3, redact, repairDuplicateIds, type Viewer } from "@/lib/server-policy";
 
@@ -41,6 +41,23 @@ export async function GET(req: Request, context: Ctx) {
     return new NextResponse(text, { status: 200, headers: { "content-type": "application/json", ETag: etag, "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json({ error: "Failed to load data." }, { status: 500 });
+  }
+}
+
+async function ensureLogins(employeeIds: string[], byId: string) {
+  try {
+    const st = await ensureAccessState();
+    let added = 0;
+    for (const id of employeeIds) {
+      if (st.accounts[id]) continue;
+      const n = Object.values(st.accounts).reduce((m, a) => Math.max(m, Number(/^PES-(\d+)$/i.exec(a.userId)?.[1] ?? 0)), 0) + 1;
+      st.accounts[id] = { employeeId: id, userId: `PES-${String(n).padStart(3, "0")}`, password: hashPassword("pinnacle@123"), profileId: "staff", overrides: {}, suspended: false };
+      st.log = [...(st.log ?? []), { at: new Date().toISOString(), byId, text: `Login created for ${id} (${st.accounts[id].userId})` }];
+      added++;
+    }
+    if (added) await writeStore("access", st, byId);
+  } catch {
+    /* the Super Admin can still press "Create login" in Roles & Access */
   }
 }
 
@@ -100,6 +117,11 @@ export async function PUT(req: Request, context: Ctx) {
       }
       const stamp = await writeStoreIfStamp(store, value, version, viewer.id);
       if (stamp === null) continue; // someone saved meanwhile – merge again
+      if (store === "hr") {
+        // Every new employee gets a login (User ID + starting password) – even when an Admin, not the Super Admin, added them.
+        const ids = changes.filter((c) => c.key === "employees" && c.action === "create" && c.id).map((c) => String(c.id));
+        if (ids.length) await ensureLogins(ids, viewer.id);
+      }
       if (SENSITIVE.has(store)) {
         for (const c of changes.slice(0, MAX_AUDIT)) {
           await appendAudit(viewer.id, store, c.action, `${c.key}${c.id ? ` ${c.id}` : ""}`, { recordId: `${c.key}/${c.id ?? ""}`, old: c.before ?? null, new: c.after ?? null, ip: ipOf(req) });
